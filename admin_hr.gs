@@ -706,26 +706,6 @@ function updateSettings(newSettings, clientEmail) {
 }
 
 /**
- * Fetches the logged-in user's upcoming absences.
- */
-
-/**
- * Fetches the sub duties assigned to the logged-in user over the next calendar week.
- */
-
-/**
- * Fetches unfilled sub requests for today.
- */
-
-/**
- * Fetches unfilled sub requests for the next 2 days (or through Monday if weekend) for the Admin Dashboard.
- */
-
-/**
- * Fetches the list of staff names from the Staff Roster.
- */
-
-/**
  * Clears the Master Schedule cache from the Script Cache.
  * Returns a success object.
  */
@@ -1523,6 +1503,198 @@ function clearAllBellScheduleDates(clientEmail) {
     return { success: false, error: err.message };
   } finally {
     lock.releaseLock();
+  }
+}
+
+/**
+ * Archives Audit Log entries older than retentionDays (default 90, minimum 7)
+ * into "Archived Audit Log" to keep active sheet reads fast. Admin only.
+ */
+function pruneAuditLog(retentionDays, clientEmail) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+  } catch (e) {
+    notifyAdminOfError_("pruneAuditLog_lock", e);
+    return { success: false, error: "The server is currently busy. Please try again." };
+  }
+
+  try {
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    assertRole(user, "admin");
+
+    var parsedDays = parseInt(retentionDays, 10);
+    var days = (!isNaN(parsedDays) && parsedDays >= 7) ? parsedDays : 90;
+
+    var auditSheet = ss.getSheetByName("Audit Log");
+    if (!auditSheet) {
+      return { success: true, prunedCount: 0, remainingCount: 0 };
+    }
+
+    var data = auditSheet.getDataRange().getValues();
+    if (!data || data.length <= 1) {
+      return { success: true, prunedCount: 0, remainingCount: 0 };
+    }
+
+    var cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - days);
+    cutoffDate.setHours(0, 0, 0, 0);
+
+    var headers = data[0];
+    var rowsToKeep = [headers];
+    var rowsToArchive = [];
+
+    for (var i = 1; i < data.length; i++) {
+      var row = data[i];
+      if (!row) continue;
+      var tsRaw = row[0];
+      var rowDate = (tsRaw instanceof Date) ? tsRaw : new Date(tsRaw);
+      if (!isNaN(rowDate.getTime()) && rowDate < cutoffDate) {
+        rowsToArchive.push(row);
+      } else {
+        rowsToKeep.push(row);
+      }
+    }
+
+    if (rowsToArchive.length > 0) {
+      var archiveSheet = ss.getSheetByName("Archived Audit Log");
+      if (!archiveSheet) {
+        archiveSheet = ss.insertSheet("Archived Audit Log");
+        archiveSheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+        if (typeof archiveSheet.setFontWeight === "function") {
+          archiveSheet.getRange(1, 1, 1, headers.length).setFontWeight("bold");
+        }
+        if (typeof archiveSheet.hideSheet === "function") {
+          archiveSheet.hideSheet();
+        }
+      }
+      var startRow = archiveSheet.getLastRow() + 1;
+      archiveSheet.getRange(startRow, 1, rowsToArchive.length, headers.length).setValues(rowsToArchive);
+
+      auditSheet.clearContents();
+      auditSheet.getRange(1, 1, rowsToKeep.length, headers.length).setValues(rowsToKeep);
+      logAuditAction_("AUDIT_LOG_PRUNED", "Audit Log", "Archived " + rowsToArchive.length + " audit log entries older than " + days + " days", clientEmail);
+    }
+
+    return {
+      success: true,
+      prunedCount: rowsToArchive.length,
+      remainingCount: Math.max(0, rowsToKeep.length - 1),
+      retentionDays: days
+    };
+  } catch (err) {
+    notifyAdminOfError_("pruneAuditLog", err);
+    return { success: false, error: err.message };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Returns trigger health, email quota, last PowerSchool sync metadata, and active sheet row counts.
+ */
+function getSystemHealthStatus(clientEmail) {
+  try {
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    assertPermission(user, "Settings");
+
+    var expectedTriggers = [
+      { handler: "processEmailQueue", label: "Email Queue & 15-Min Coverage Reminders" },
+      { handler: "warmMasterScheduleCache", label: "Daily 6 AM PowerSchool & Cache Warmup" },
+      { handler: "runPrincipalsDigestWeekly", label: "Weekly Principal's Digest" },
+      { handler: "runSubFeedbackRequests", label: "Daily Sub Feedback Requests" }
+    ];
+
+    var activeHandlers = {};
+    try {
+      if (typeof ScriptApp !== "undefined" && ScriptApp && typeof ScriptApp.getProjectTriggers === "function") {
+        var projTriggers = ScriptApp.getProjectTriggers() || [];
+        for (var i = 0; i < projTriggers.length; i++) {
+          if (projTriggers[i] && typeof projTriggers[i].getHandlerFunction === "function") {
+            var hName = String(projTriggers[i].getHandlerFunction() || "");
+            activeHandlers[hName] = (activeHandlers[hName] || 0) + 1;
+          }
+        }
+      }
+    } catch (trigErr) {}
+
+    var triggers = [];
+    for (var t = 0; t < expectedTriggers.length; t++) {
+      var item = expectedTriggers[t];
+      var count = activeHandlers[item.handler] || 0;
+      triggers.push({
+        handler: item.handler,
+        label: item.label,
+        active: count > 0,
+        count: count
+      });
+    }
+
+    var remainingEmailQuota = null;
+    try {
+      if (typeof MailApp !== "undefined" && MailApp && typeof MailApp.getRemainingDailyQuota === "function") {
+        remainingEmailQuota = MailApp.getRemainingDailyQuota();
+      }
+    } catch (qErr) {}
+
+    var lastPsSyncAt = "";
+    var lastPsSyncStatus = "";
+    try {
+      if (typeof PropertiesService !== "undefined" && PropertiesService && typeof PropertiesService.getScriptProperties === "function") {
+        var props = PropertiesService.getScriptProperties();
+        lastPsSyncAt = String(props.getProperty("LAST_PS_SYNC_AT") || "");
+        lastPsSyncStatus = String(props.getProperty("LAST_PS_SYNC_STATUS") || "");
+      }
+    } catch (pErr) {}
+
+    var trackedSheets = ["Absences", "Coverage_Assignments", "Audit Log", "Email Queue", "SubstituteAvailability"];
+    var sheetCounts = {};
+    for (var sIdx = 0; sIdx < trackedSheets.length; sIdx++) {
+      var sName = trackedSheets[sIdx];
+      var sh = ss.getSheetByName(sName);
+      sheetCounts[sName] = sh ? Math.max(0, sh.getLastRow() - 1) : 0;
+    }
+
+    return {
+      success: true,
+      triggers: triggers,
+      remainingEmailQuota: remainingEmailQuota,
+      lastPsSyncAt: lastPsSyncAt,
+      lastPsSyncStatus: lastPsSyncStatus,
+      sheetCounts: sheetCounts
+    };
+  } catch (err) {
+    notifyAdminOfError_("getSystemHealthStatus", err);
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Re-creates all 4 expected time-driven triggers cleanly (Admin only).
+ */
+function repairSystemTriggers(clientEmail) {
+  try {
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    assertRole(user, "admin");
+
+    if (typeof setupEmailQueueTrigger === "function") setupEmailQueueTrigger();
+    if (typeof setupCacheWarmingTrigger === "function") setupCacheWarmingTrigger();
+    if (typeof setupPrincipalsDigestTrigger === "function") setupPrincipalsDigestTrigger();
+    if (typeof setupSubFeedbackTriggers === "function") setupSubFeedbackTriggers();
+
+    logAuditAction_("SYSTEM_TRIGGERS_REPAIRED", "Triggers", "Re-synchronized all 4 automated time-driven triggers", clientEmail);
+
+    var health = getSystemHealthStatus(clientEmail);
+    if (health && health.success) {
+      health.repaired = true;
+    }
+    return health;
+  } catch (err) {
+    notifyAdminOfError_("repairSystemTriggers", err);
+    return { success: false, error: err.message };
   }
 }
 

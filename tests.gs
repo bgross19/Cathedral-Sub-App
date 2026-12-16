@@ -2222,6 +2222,217 @@ function runTests() {
     });
   });
 
+  describe("PR 3: Performance, Cache Warmup, Audit Pruning & System Health", function() {
+    it("skips SpreadsheetApp in doGet, alerts on failed/stale Email Queue rows, prunes Audit Logs, and reports System Health", function() {
+      resetMocks();
+
+      var origGetSS = getSS_;
+      var origGetSettings = getSettings_;
+      var origSendEmailHelper = sendEmailHelper_;
+      if (originalGetSettings) getSettings_ = originalGetSettings;
+
+      var origSession = typeof Session !== 'undefined' ? Session : undefined;
+      var origCacheService = typeof CacheService !== 'undefined' ? CacheService : undefined;
+      var origPropertiesService = typeof PropertiesService !== 'undefined' ? PropertiesService : undefined;
+      var origLockService = typeof LockService !== 'undefined' ? LockService : undefined;
+      var origHtmlService = typeof HtmlService !== 'undefined' ? HtmlService : undefined;
+      var origSpreadsheetApp = typeof SpreadsheetApp !== 'undefined' ? SpreadsheetApp : undefined;
+      var origScriptApp = typeof ScriptApp !== 'undefined' ? ScriptApp : undefined;
+      var origMailApp = typeof MailApp !== 'undefined' ? MailApp : undefined;
+
+      // 1. doGet() must NOT touch SpreadsheetApp
+      var ssGetActiveCalled = false;
+      global.SpreadsheetApp = {
+        getActiveSpreadsheet: function() {
+          ssGetActiveCalled = true;
+          throw new Error("doGet should not read SpreadsheetApp");
+        }
+      };
+      global.HtmlService = {
+        createTemplateFromFile: function(name) {
+          var tpl = {
+            userEmail: "",
+            evaluate: function() {
+              return {
+                title: "",
+                setTitle: function(t) { this.title = t; },
+                addMetaTag: function() {}
+              };
+            }
+          };
+          return tpl;
+        }
+      };
+      var activeSsoEmail = "teacher1@gocathedral.com";
+      global.Session = {
+        getActiveUser: function() { return { getEmail: function() { return activeSsoEmail; } }; },
+        getScriptTimeZone: function() { return "America/Indiana/Indianapolis"; }
+      };
+
+      var htmlOut = doGet({});
+      assert(ssGetActiveCalled === false, "Expected doGet() not to call SpreadsheetApp.getActiveSpreadsheet()");
+      assert(htmlOut && htmlOut.title === "Cathedral Sub Coverage", "Expected doGet() to return evaluated HTML template");
+
+      // 2. checkAndAlertEmailQueueHealth_ detects failed & stale pending rows and throttles alerts
+      var cacheMap = {};
+      var mockCache = {
+        get: function(k) { return Object.prototype.hasOwnProperty.call(cacheMap, k) ? cacheMap[k] : null; },
+        put: function(k, v) { cacheMap[k] = String(v); },
+        remove: function(k) { delete cacheMap[k]; }
+      };
+      global.CacheService = { getScriptCache: function() { return mockCache; } };
+
+      var alertEmails = [];
+      sendEmailHelper_ = function(to, subj, body) {
+        alertEmails.push({ to: to, subj: subj, body: body });
+        return "SENT";
+      };
+
+      var staleTs = new Date(Date.now() - 25 * 60 * 1000); // 25 min ago
+      var freshTs = new Date();
+      var queueRows = [
+        ["Timestamp", "To", "Subject", "Body", "Options", "Status"],
+        [staleTs, "a@gocathedral.com", "S1", "B1", "{}", "Pending"],
+        [freshTs, "b@gocathedral.com", "S2", "B2", "{}", "Failed: Quota exceeded"],
+        [freshTs, "c@gocathedral.com", "S3", "B3", "{}", "Pending"]
+      ];
+      var healthAlert1 = checkAndAlertEmailQueueHealth_(queueRows, null, { "Redirect Email": "admin@gocathedral.com" }, mockCache);
+      assert(healthAlert1 && healthAlert1.alerted === true && healthAlert1.failedCount === 1 && healthAlert1.stalePendingCount === 1, "Expected 1 failed and 1 stale pending row to trigger alert, got: " + JSON.stringify(healthAlert1));
+      assert(alertEmails.length === 1 && alertEmails[0].to === "admin@gocathedral.com", "Expected alert email to be sent to Redirect Email");
+
+      var healthAlert2 = checkAndAlertEmailQueueHealth_(queueRows, null, { "Redirect Email": "admin@gocathedral.com" }, mockCache);
+      assert(healthAlert2 && healthAlert2.alerted === false && healthAlert2.throttled === true && alertEmails.length === 1, "Expected 2nd consecutive alert to be throttled by ScriptCache");
+
+      // 3. pruneAuditLog archives entries > 90 days into Archived Audit Log & enforces admin role
+      global.LockService = {
+        getScriptLock: function() {
+          return { waitLock: function() {}, releaseLock: function() {} };
+        }
+      };
+
+      var oldDate = new Date();
+      oldDate.setDate(oldDate.getDate() - 120);
+      var recentDate = new Date();
+      recentDate.setDate(recentDate.getDate() - 5);
+
+      var auditRows = [
+        ["Timestamp", "Actor", "Action Type", "Target ID", "Details"],
+        [oldDate, "old@gocathedral.com", "LOGIN_OTP_SENT", "old@gocathedral.com", "Old entry"],
+        [recentDate, "new@gocathedral.com", "SETTINGS_UPDATED", "Global", "Recent entry"]
+      ];
+      var archivedAuditRows = [];
+      var mockRosterRows = [
+        ["Name", "Email", "Role", "Duty"],
+        ["Admin, One", "admin@gocathedral.com", "Admin", ""],
+        ["Teacher, One", "teacher1@gocathedral.com", "Teacher", ""]
+      ];
+      var mockAbsRows = [["Absence ID"], ["abs-1"], ["abs-2"]];
+
+      var makeSheet = function(rows, onCreateArchive) {
+        return {
+          getDataRange: function() { return { getValues: function() { return rows; } }; },
+          getLastRow: function() { return rows.length; },
+          clearContents: function() { rows.length = 0; },
+          appendRow: function(row) { rows.push(row); },
+          hideSheet: function() {},
+          getRange: function(r, c, numR, numC) {
+            return {
+              setFontWeight: function() {},
+              setValues: function(vals) {
+                for (var ri = 0; ri < vals.length; ri++) {
+                  while (rows.length < r + ri) rows.push([]);
+                  for (var ci = 0; ci < vals[ri].length; ci++) {
+                    rows[r + ri - 1][c + ci - 1] = vals[ri][ci];
+                  }
+                }
+              }
+            };
+          }
+        };
+      };
+
+      var mockSheets = {
+        "Staff Roster": makeSheet(mockRosterRows),
+        "Audit Log": makeSheet(auditRows),
+        "Absences": makeSheet(mockAbsRows),
+        "Email Queue": makeSheet(queueRows)
+      };
+      getSS_ = function() {
+        return {
+          getSheetByName: function(n) { return mockSheets[n] || null; },
+          insertSheet: function(n) {
+            if (n === "Archived Audit Log") {
+              mockSheets[n] = makeSheet(archivedAuditRows);
+              return mockSheets[n];
+            }
+            mockSheets[n] = makeSheet([]);
+            return mockSheets[n];
+          }
+        };
+      };
+      _globalRosterCache = null;
+      _globalSettingsCache = null;
+
+      activeSsoEmail = "teacher1@gocathedral.com";
+      var nonAdminPrune = pruneAuditLog(90, "teacher1@gocathedral.com");
+      assert(nonAdminPrune && nonAdminPrune.success === false && nonAdminPrune.error.indexOf("Unauthorized") !== -1, "Expected pruneAuditLog to reject non-Admin caller");
+
+      activeSsoEmail = "admin@gocathedral.com";
+      var adminPrune = pruneAuditLog(90, "admin@gocathedral.com");
+      assert(adminPrune && adminPrune.success === true && adminPrune.prunedCount === 1 && adminPrune.remainingCount === 1, "Expected pruneAuditLog to archive 1 old row and keep 1 recent row, got: " + JSON.stringify(adminPrune));
+      assert(archivedAuditRows.length === 2 && archivedAuditRows[1][1] === "old@gocathedral.com", "Expected Archived Audit Log to contain header + old entry");
+      assert(auditRows.length === 3 && auditRows[1][1] === "new@gocathedral.com" && auditRows[2][2] === "AUDIT_LOG_PRUNED", "Expected active Audit Log to retain recent entry plus AUDIT_LOG_PRUNED log");
+
+      // 4. getSystemHealthStatus reports trigger status, quota, PS sync metadata, and sheet counts
+      global.ScriptApp = {
+        getProjectTriggers: function() {
+          return [
+            { getHandlerFunction: function() { return "processEmailQueue"; } },
+            { getHandlerFunction: function() { return "warmMasterScheduleCache"; } }
+          ];
+        }
+      };
+      global.MailApp = {
+        getRemainingDailyQuota: function() { return 1450; }
+      };
+      global.PropertiesService = {
+        getScriptProperties: function() {
+          return {
+            getProperty: function(k) {
+              if (k === "LAST_PS_SYNC_AT") return "2026-12-16T11:00:00.000Z";
+              if (k === "LAST_PS_SYNC_STATUS") return "OK (850 schedule rows)";
+              return null;
+            }
+          };
+        }
+      };
+
+      var health = getSystemHealthStatus("admin@gocathedral.com");
+      assert(health && health.success === true, "Expected getSystemHealthStatus to succeed, got: " + JSON.stringify(health));
+      assert(health.remainingEmailQuota === 1450, "Expected remainingEmailQuota=1450");
+      assert(health.lastPsSyncStatus === "OK (850 schedule rows)", "Expected lastPsSyncStatus to match ScriptProperties");
+      assert(health.sheetCounts["Absences"] === 2 && health.sheetCounts["Audit Log"] === 2 && health.sheetCounts["Email Queue"] === 3, "Expected accurate sheetCounts, got: " + JSON.stringify(health.sheetCounts));
+      var trigQueue = health.triggers.find(function(t) { return t.handler === "processEmailQueue"; });
+      var trigDigest = health.triggers.find(function(t) { return t.handler === "runPrincipalsDigestWeekly"; });
+      assert(trigQueue && trigQueue.active === true && trigDigest && trigDigest.active === false, "Expected processEmailQueue active and runPrincipalsDigestWeekly missing");
+
+      // Restore mocks
+      _globalRosterCache = null;
+      _globalSettingsCache = null;
+      getSS_ = origGetSS;
+      getSettings_ = origGetSettings;
+      sendEmailHelper_ = origSendEmailHelper;
+      if (origSession !== undefined) global.Session = origSession;
+      if (origCacheService !== undefined) global.CacheService = origCacheService;
+      if (origPropertiesService !== undefined) global.PropertiesService = origPropertiesService;
+      if (origLockService !== undefined) global.LockService = origLockService;
+      if (origHtmlService !== undefined) global.HtmlService = origHtmlService;
+      if (origSpreadsheetApp !== undefined) global.SpreadsheetApp = origSpreadsheetApp;
+      if (origScriptApp !== undefined) global.ScriptApp = origScriptApp;
+      if (origMailApp !== undefined) global.MailApp = origMailApp;
+    });
+  });
+
   // Teardown
   if (originalGetSettings) getSettings_ = originalGetSettings;
   if (typeof GmailApp !== 'undefined') {

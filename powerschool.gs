@@ -177,6 +177,7 @@ function fetchMasterScheduleFromAPI_() {
 
 const MASTER_SCHEDULE_CACHE_CHUNK_SIZE = 90000;
 const MASTER_SCHEDULE_CACHE_MAX_CHUNKS = 10;
+const MASTER_SCHEDULE_CACHE_TTL_SEC = 21600; // 6 hours (Apps Script CacheService maximum)
 
 function readMasterScheduleFromScriptCache_(cache) {
   if (!cache || typeof cache.get !== "function") return null;
@@ -219,7 +220,7 @@ function writeMasterScheduleToScriptCache_(cache, data) {
     }
     const stringified = JSON.stringify(compact);
     if (stringified.length < MASTER_SCHEDULE_CACHE_CHUNK_SIZE) {
-      cache.put("master_schedule_data", stringified, 1800);
+      cache.put("master_schedule_data", stringified, MASTER_SCHEDULE_CACHE_TTL_SEC);
       if (typeof cache.remove === "function") cache.remove("master_schedule_chunks");
       return;
     }
@@ -227,9 +228,9 @@ function writeMasterScheduleToScriptCache_(cache, data) {
     if (numChunks <= MASTER_SCHEDULE_CACHE_MAX_CHUNKS) {
       for (let c = 0; c < numChunks; c++) {
         const chunkStr = stringified.substring(c * MASTER_SCHEDULE_CACHE_CHUNK_SIZE, (c + 1) * MASTER_SCHEDULE_CACHE_CHUNK_SIZE);
-        cache.put("master_schedule_chunk_" + c, chunkStr, 1800);
+        cache.put("master_schedule_chunk_" + c, chunkStr, MASTER_SCHEDULE_CACHE_TTL_SEC);
       }
-      cache.put("master_schedule_chunks", String(numChunks), 1800);
+      cache.put("master_schedule_chunks", String(numChunks), MASTER_SCHEDULE_CACHE_TTL_SEC);
     }
   } catch (e) {
     /* ignored */
@@ -345,8 +346,32 @@ function warmMasterScheduleCache() {
     } catch (e) {
       Logger.log("Error pruning SubstituteAvailability during cache warm: " + e.toString());
     }
+
+    // Pre-warm Settings, Staff Roster, and Dates caches ahead of morning logins
+    try {
+      if (typeof getSettings_ === "function") getSettings_(ss);
+      if (typeof getRosterDataCached_ === "function") getRosterDataCached_(ss);
+      if (typeof getDateColorsCached_ === "function") getDateColorsCached_(ss);
+    } catch (e) {
+      Logger.log("Error pre-warming supporting caches: " + e.toString());
+    }
+
+    try {
+      if (typeof PropertiesService !== "undefined" && PropertiesService && typeof PropertiesService.getScriptProperties === "function") {
+        const props = PropertiesService.getScriptProperties();
+        props.setProperty("LAST_PS_SYNC_AT", new Date().toISOString());
+        props.setProperty("LAST_PS_SYNC_STATUS", "OK (" + Math.max(0, scheduleData.length - 1) + " schedule rows)");
+      }
+    } catch (e) {}
   } else {
     Logger.log("Master Schedule fetch returned empty data. Cache sheet not updated.");
+    try {
+      if (typeof PropertiesService !== "undefined" && PropertiesService && typeof PropertiesService.getScriptProperties === "function") {
+        const props = PropertiesService.getScriptProperties();
+        props.setProperty("LAST_PS_SYNC_AT", new Date().toISOString());
+        props.setProperty("LAST_PS_SYNC_STATUS", "EMPTY (0 rows returned)");
+      }
+    } catch (e) {}
   }
 }
 
@@ -837,7 +862,8 @@ function syncMasterScheduleToStaffRoster_(scheduleData, ss) {
 }
 
 /**
- * Sets up a time-driven trigger to warm the Master Schedule cache daily between 1 AM and 2 AM.
+ * Sets up a time-driven trigger to warm the Master Schedule cache daily between 6 AM and 7 AM
+ * so ScriptCache (6h TTL) stays hot throughout morning logins.
  * Should be run once during initial setup or if triggers are lost.
  */
 function setupCacheWarmingTrigger() {
@@ -849,12 +875,12 @@ function setupCacheWarmingTrigger() {
     }
   }
 
-  // Create a new trigger to run daily between 1 AM and 2 AM
+  // Create a new trigger to run daily between 6 AM and 7 AM
   ScriptApp.newTrigger('warmMasterScheduleCache')
     .timeBased()
     .everyDays(1)
-    .atHour(1) // Runs between 1 AM and 2 AM
+    .atHour(6) // Runs between 6 AM and 7 AM
     .create();
 
-  Logger.log("Cache warming trigger created successfully to run daily between 1 AM and 2 AM.");
+  Logger.log("Cache warming trigger created successfully to run daily between 6 AM and 7 AM.");
 }

@@ -1148,23 +1148,6 @@ function notifyAdminOfError_(funcName, e) {
  */
 function doGet(e) {
   var email = getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined);
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var rosterSheet = ss.getSheetByName("Staff Roster");
-
-  var isAuthorized = false;
-  if (rosterSheet) {
-    var rosterData = rosterSheet.getDataRange().getValues();
-    var targetEmail = String(email).toLowerCase();
-    for (var i = 1; i < rosterData.length; i++) {
-      if (!rosterData[i] || rosterData[i].length < 3) continue;
-      if (rosterData[i] && String(rosterData[i][1]).toLowerCase() === targetEmail) {
-        isAuthorized = true;
-        break;
-      }
-    }
-  }
-
-  // Access Denied check moved to frontend to allow custom login
 
   var template = HtmlService.createTemplateFromFile('Index');
   template.userEmail = email;
