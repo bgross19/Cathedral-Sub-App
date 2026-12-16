@@ -268,8 +268,8 @@ function getMasterScheduleData_() {
   }
 
   try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName("Master Schedule Cache");
+    const ss = (typeof getSS_ === "function") ? getSS_() : SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss ? ss.getSheetByName("Master Schedule Cache") : null;
     if (!sheet) {
       Logger.log("Master Schedule Cache sheet not found. Attempting to fetch from API as fallback.");
       const data = fetchMasterScheduleFromAPI_();
