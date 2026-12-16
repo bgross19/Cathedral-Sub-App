@@ -6,8 +6,8 @@
  * Helper to send emails based on the current Email Mode setting.
  * Handles "Live", "Redirect", and "Off" modes.
  */
-function sendEmailHelper(to, subject, body, options, optionalSettings) {
-  var settings = optionalSettings || getSettings();
+function sendEmailHelper_(to, subject, body, options, optionalSettings) {
+  var settings = optionalSettings || getSettings_();
   var mode = settings["Email Mode"] || "Live";
   var redirectEmail = settings["Redirect Email"] || "";
   var senderName = settings["Email Sender Name"] || "Cathedral Sub App";
@@ -51,9 +51,9 @@ function sendEmailHelper(to, subject, body, options, optionalSettings) {
  * Enqueues an email to be sent later by a background trigger.
  * Stores email details in the "Email Queue" sheet.
  */
-function enqueueEmail(to, subject, body, options) {
+function enqueueEmail_(to, subject, body, options) {
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var sheet = ss.getSheetByName("Email Queue");
 
     if (!sheet) {
@@ -64,7 +64,7 @@ function enqueueEmail(to, subject, body, options) {
     // Look up the name from the Staff Roster
     var recipientName = to; // Default to email
     try {
-      var rosterData = getRosterDataCached(ss);
+      var rosterData = getRosterDataCached_(ss);
       var targetEmail = String(to).toLowerCase().trim();
 
       for (var i = 1; i < rosterData.length; i++) {
@@ -100,7 +100,7 @@ function enqueueEmail(to, subject, body, options) {
   } catch (e) {
     console.error("Failed to enqueue email: " + e.message);
     // Fallback to sending synchronously if queue fails
-    sendEmailHelper(to, subject, body, options);
+    sendEmailHelper_(to, subject, body, options);
   }
 }
 
@@ -123,9 +123,9 @@ function processEmailQueue() {
   }
 
   try {
-    var ss = getSS();
+    var ss = getSS_();
     try {
-      checkAndSendUnfilledCoverageReminders(null, ss);
+      checkAndSendUnfilledCoverageReminders_(null, ss);
     } catch (remErr) {
       console.error("Error in checkAndSendUnfilledCoverageReminders: " + remErr.message);
     }
@@ -157,13 +157,13 @@ function processEmailQueue() {
     if (!hasPendingEmails) return;
 
     var statuses = [];
-    var settings = getSettings(ss);
+    var settings = getSettings_(ss);
 
     var scheduleLookup = null;
     var snapshottedLookup = null;
     if (needsScheduleLookup) {
       try {
-        var v2Compat = (typeof readV2AbsenceDataCompat === "function") ? readV2AbsenceDataCompat(ss) : null;
+        var v2Compat = (typeof readV2AbsenceDataCompat_ === "function") ? readV2AbsenceDataCompat_(ss) : null;
         if (v2Compat && v2Compat.snapshottedScheduleLookup && Object.keys(v2Compat.snapshottedScheduleLookup).length > 0) {
           snapshottedLookup = v2Compat.snapshottedScheduleLookup;
         }
@@ -173,7 +173,7 @@ function processEmailQueue() {
     var getFallbackScheduleLookup = function() {
       if (scheduleLookup !== null) return scheduleLookup;
       try {
-        var scheduleData = getMasterScheduleData();
+        var scheduleData = getMasterScheduleData_();
         scheduleLookup = buildScheduleLookup(scheduleData, settings["Term ID"] || "3601");
       } catch (err) {
         console.error("Failed to load master schedule for email queue processing: " + err.message);
@@ -261,14 +261,14 @@ function processEmailQueue() {
 
         if (calSync && calSync.subEmail && calSync.details) {
           try {
-            syncSubDutyCalendarEvent(calSync.subEmail, calSync.type, calSync.details, settings);
+            syncSubDutyCalendarEvent_(calSync.subEmail, calSync.type, calSync.details, settings);
           } catch (calErr) {
             console.warn("Auto calendar sync error for " + calSync.subEmail + ": " + calErr.message);
           }
         }
 
         try {
-          var result = sendEmailHelper(to, subject, body, options, settings);
+          var result = sendEmailHelper_(to, subject, body, options, settings);
           if (result === "SUPPRESSED") {
             statuses[j][0] = "Suppressed (Off)";
           } else {
@@ -334,8 +334,8 @@ function processEmailQueue() {
  */
 function getEmailQueueStatus(clientEmail) {
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
     var sheet = ss.getSheetByName("Email Queue");
@@ -383,7 +383,7 @@ function getEmailQueueStatus(clientEmail) {
       items: items
     };
   } catch (err) {
-    notifyAdminOfError("getEmailQueueStatus", err);
+    notifyAdminOfError_("getEmailQueueStatus", err);
     throw new Error("Failed to load email queue status: " + err.message);
   }
 }
@@ -396,14 +396,14 @@ function retryFailedEmails(clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("retryFailedEmails_lock", e);
+    notifyAdminOfError_("retryFailedEmails_lock", e);
     return { success: false, error: "The server is currently busy. Please try again." };
   }
 
   var retriedCount = 0;
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
     var sheet = ss.getSheetByName("Email Queue");
@@ -429,10 +429,10 @@ function retryFailedEmails(clientEmail) {
 
     if (retriedCount > 0) {
       sheet.getRange(1, 6, statuses.length, 1).setValues(statuses);
-      logAuditAction("EMAIL_QUEUE_RETRY", "Email Queue", "Reset " + retriedCount + " failed email(s) to Pending", clientEmail);
+      logAuditAction_("EMAIL_QUEUE_RETRY", "Email Queue", "Reset " + retriedCount + " failed email(s) to Pending", clientEmail);
     }
   } catch (err) {
-    notifyAdminOfError("retryFailedEmails", err);
+    notifyAdminOfError_("retryFailedEmails", err);
     return { success: false, error: err.message };
   } finally {
     lock.releaseLock();
@@ -456,13 +456,13 @@ function clearFailedEmails(clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("clearFailedEmails_lock", e);
+    notifyAdminOfError_("clearFailedEmails_lock", e);
     return { success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
     var sheet = ss.getSheetByName("Email Queue");
@@ -485,7 +485,7 @@ function clearFailedEmails(clientEmail) {
     }
 
     if (rowsToDelete.length > 0) {
-      logAuditAction("EMAIL_QUEUE_CLEAR_FAILED", "Email Queue", "Cleared " + rowsToDelete.length + " failed email(s)", clientEmail);
+      logAuditAction_("EMAIL_QUEUE_CLEAR_FAILED", "Email Queue", "Cleared " + rowsToDelete.length + " failed email(s)", clientEmail);
     }
 
     return {
@@ -493,7 +493,7 @@ function clearFailedEmails(clientEmail) {
       deletedCount: rowsToDelete.length
     };
   } catch (err) {
-    notifyAdminOfError("clearFailedEmails", err);
+    notifyAdminOfError_("clearFailedEmails", err);
     return { success: false, error: err.message };
   } finally {
     lock.releaseLock();
@@ -505,8 +505,8 @@ function clearFailedEmails(clientEmail) {
  */
 function runEmailQueueNow(clientEmail) {
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
     processEmailQueue();
@@ -515,7 +515,7 @@ function runEmailQueueNow(clientEmail) {
       status: getEmailQueueStatus(clientEmail)
     };
   } catch (err) {
-    notifyAdminOfError("runEmailQueueNow", err);
+    notifyAdminOfError_("runEmailQueueNow", err);
     return { success: false, error: err.message };
   }
 }
@@ -567,9 +567,9 @@ function setupPrincipalsDigestTrigger() {
   console.log("Principal's Digest trigger created successfully to run every Friday around 12 PM.");
 }
 
-function getCoordinatorEmail(ss) {
-  ss = ss || getSS();
-  var data = getRosterDataCached(ss);
+function getCoordinatorEmail_(ss) {
+  ss = ss || getSS_();
+  var data = getRosterDataCached_(ss);
   if (!data || data.length === 0) return null;
 
   for (var i = 1; i < data.length; i++) {
@@ -591,7 +591,7 @@ function isExternalSubstituteByEmailOrName_(ss, emailOrName, optionalRosterData)
   if (!target || target === "no sub needed") return false;
   var cleanNameTarget = target.replace(/\s+-\s+.*$/, "").trim();
 
-  var rosterData = optionalRosterData || getRosterDataCached(ss || getSS());
+  var rosterData = optionalRosterData || getRosterDataCached_(ss || getSS_());
   if (!rosterData || rosterData.length === 0) return false;
 
   for (var i = 1; i < rosterData.length; i++) {
@@ -615,7 +615,7 @@ function isExternalSubstituteByEmailOrName_(ss, emailOrName, optionalRosterData)
 function isAbsenceWithin48Hours_(absenceDateVal, periodsRaw, nowOverride, optionalSS) {
   try {
     var now = (nowOverride instanceof Date && !isNaN(nowOverride.getTime())) ? nowOverride : new Date();
-    var ss = optionalSS || getSS();
+    var ss = optionalSS || getSS_();
     var isoDate = typeof getStandardizedDateString === "function"
       ? getStandardizedDateString(absenceDateVal)
       : "";
@@ -638,8 +638,8 @@ function isAbsenceWithin48Hours_(absenceDateVal, periodsRaw, nowOverride, option
     var endOfAbsenceDay = new Date(yr, mo, dy, 23, 59, 59);
 
     if (periodsRaw && typeof getPeriodTimeRangeForDate === "function") {
-      var settings = typeof getSettings === "function" ? getSettings(ss) : {};
-      var dateColors = typeof getDateColorsCached === "function" ? getDateColorsCached(ss) : null;
+      var settings = typeof getSettings_ === "function" ? getSettings_(ss) : {};
+      var dateColors = typeof getDateColorsCached_ === "function" ? getDateColorsCached_(ss) : null;
       var normPeriods = (typeof normalizePeriodsListValue === "function" ? normalizePeriodsListValue(periodsRaw) : String(periodsRaw))
         .split(",")
         .map(function(p) { return parsePeriod(p); })
@@ -675,9 +675,9 @@ function isAbsenceWithin48Hours_(absenceDateVal, periodsRaw, nowOverride, option
 /**
  * Helper to get a list of emails by role.
  */
-function getEmailsByRole(sheetSS, roleStr) {
-  var ss = sheetSS || getSS();
-  var data = getRosterDataCached(ss);
+function getEmailsByRole_(sheetSS, roleStr) {
+  var ss = sheetSS || getSS_();
+  var data = getRosterDataCached_(ss);
   if (!data || data.length === 0) return [];
 
   var emails = [];
@@ -695,11 +695,11 @@ function getEmailsByRole(sheetSS, roleStr) {
 /**
  * Helper to send an email for urgent coverage requests.
  */
-function sendUrgentCoverageEmail(ss, teacherName, formData, instructions) {
-  var coordinatorEmail = getCoordinatorEmail(ss);
+function sendUrgentCoverageEmail_(ss, teacherName, formData, instructions) {
+  var coordinatorEmail = getCoordinatorEmail_(ss);
   if (coordinatorEmail) {
     var subject = "URGENT COVERAGE NEEDED: " + teacherName;
-    var settings = getSettings();
+    var settings = getSettings_();
     var appUrl = settings["App URL"] || DEFAULT_APP_URL;
 
     var displayPeriods = formatPeriodsListDisplay(formData.periods);
@@ -721,7 +721,7 @@ function sendUrgentCoverageEmail(ss, teacherName, formData, instructions) {
                    "<p><strong>Instructions:</strong> " + (instructions ? instructions : "None") + "</p>" +
                    "<p>Please log into the <a href='" + appUrl + "'>Cathedral Sub App</a> to assign a sub.</p>";
 
-    enqueueEmail(coordinatorEmail, subject, body, { htmlBody: htmlBody });
+    enqueueEmail_(coordinatorEmail, subject, body, { htmlBody: htmlBody });
   }
 }
 
@@ -811,7 +811,7 @@ function resetUnfilledCoverageReminderState_() {
  * Designed to run inside the 1-minute `processEmailQueue` trigger with zero Google Sheet reads
  * on 99% of ticks (only reads sheet data at the exact minute a period crosses the lead-time threshold).
  */
-function checkAndSendUnfilledCoverageReminders(nowDateOverride, optionalSS) {
+function checkAndSendUnfilledCoverageReminders_(nowDateOverride, optionalSS) {
   var now = (nowDateOverride instanceof Date && !isNaN(nowDateOverride.getTime()))
     ? nowDateOverride
     : new Date();
@@ -822,8 +822,8 @@ function checkAndSendUnfilledCoverageReminders(nowDateOverride, optionalSS) {
   var hour = now.getHours();
   if (hour < 6 || hour >= 16) return { checked: false, reason: "outside_school_hours" };
 
-  var ss = optionalSS || getSS();
-  var settings = getSettings(ss);
+  var ss = optionalSS || getSS_();
+  var settings = getSettings_(ss);
   var leadMinutes = parseInt(
     settings["Unfilled Coverage Reminder Lead Time (Minutes)"] !== undefined
       ? settings["Unfilled Coverage Reminder Lead Time (Minutes)"]
@@ -841,7 +841,7 @@ function checkAndSendUnfilledCoverageReminders(nowDateOverride, optionalSS) {
     ? Utilities.formatDate(now, tz, "yyyy-MM-dd")
     : (now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0"));
 
-  var dateColors = (typeof getDateColorsCached === "function") ? getDateColorsCached(ss) : {};
+  var dateColors = (typeof getDateColorsCached_ === "function") ? getDateColorsCached_(ss) : {};
   var todayColor = String((dateColors && dateColors[todayIso]) || "").trim();
   if (todayColor.toLowerCase() === "no school") {
     return { checked: false, reason: "no_school" };
@@ -883,7 +883,7 @@ function checkAndSendUnfilledCoverageReminders(nowDateOverride, optionalSS) {
   }
 
   // Load absence data and roster data now that at least one period has crossed the reminder threshold
-  var v2Compat = (typeof readV2AbsenceDataCompat === "function") ? readV2AbsenceDataCompat(ss) : null;
+  var v2Compat = (typeof readV2AbsenceDataCompat_ === "function") ? readV2AbsenceDataCompat_(ss) : null;
   var absenceData = null;
   var snapshottedScheduleLookup = null;
   if (v2Compat && v2Compat.absenceData) {
@@ -895,13 +895,13 @@ function checkAndSendUnfilledCoverageReminders(nowDateOverride, optionalSS) {
     absenceData = mainSheet.getDataRange().getValues();
   }
 
-  var rosterData = (typeof getRosterDataCached === "function") ? getRosterDataCached(ss) : [];
+  var rosterData = (typeof getRosterDataCached_ === "function") ? getRosterDataCached_(ss) : [];
   var nameLookup = (typeof buildNameLookup === "function") ? buildNameLookup(rosterData) : {};
   var fallbackScheduleLookup = null;
   var getFallbackSchedule = function() {
     if (fallbackScheduleLookup !== null) return fallbackScheduleLookup;
     try {
-      var schedData = (typeof getMasterScheduleData === "function") ? getMasterScheduleData() : [];
+      var schedData = (typeof getMasterScheduleData_ === "function") ? getMasterScheduleData_() : [];
       fallbackScheduleLookup = (typeof buildScheduleLookup === "function")
         ? buildScheduleLookup(schedData, settings["Term ID"] || "3601")
         : {};
@@ -936,9 +936,9 @@ function checkAndSendUnfilledCoverageReminders(nowDateOverride, optionalSS) {
     }
   }
 
-  var recipients = getEmailsByRole(ss, "sub coordinator");
+  var recipients = getEmailsByRole_(ss, "sub coordinator");
   if (!recipients || recipients.length === 0) {
-    recipients = getEmailsByRole(ss, "admin");
+    recipients = getEmailsByRole_(ss, "admin");
   }
   // Deduplicate and clean recipient emails
   var cleanRecipients = [];
@@ -1160,12 +1160,12 @@ function checkAndSendUnfilledCoverageReminders(nowDateOverride, optionalSS) {
       "</div>";
 
     var recipientCsv = cleanRecipients.join(",");
-    sendEmailHelper(recipientCsv, subject, plainBody, { htmlBody: htmlBody }, settings);
+    sendEmailHelper_(recipientCsv, subject, plainBody, { htmlBody: htmlBody }, settings);
     emailsSent++;
 
-    if (typeof logAuditAction === "function") {
+    if (typeof logAuditAction_ === "function") {
       try {
-        logAuditAction(
+        logAuditAction_(
           "UNFILLED_REMINDER_SENT",
           todayIso + "_P" + targetP,
           "Sent 15-min unfilled reminder for " + periodLabel + " (" + unfilledList.length + " unfilled) to " + recipientCsv,
@@ -1275,13 +1275,13 @@ function buildSubDutyGoogleCalendarUrl(details, appUrl, optionalSettings) {
  * Automatically creates, updates, or deletes a Google Calendar event on a substitute's
  * calendar when coverage is Assigned, Modified, or Canceled.
  */
-function syncSubDutyCalendarEvent(subEmail, type, details, optionalSettings) {
+function syncSubDutyCalendarEvent_(subEmail, type, details, optionalSettings) {
   if (!subEmail || !details) return { synced: false, reason: "Missing subEmail or details" };
   if (typeof CalendarApp === "undefined" || !CalendarApp) {
     return { synced: false, reason: "CalendarApp not available" };
   }
 
-  var settings = optionalSettings || (typeof getSettings === "function" ? getSettings() : {});
+  var settings = optionalSettings || (typeof getSettings_ === "function" ? getSettings_() : {});
   var autoSyncSetting = String(settings["Auto Sync Google Calendar"] !== undefined ? settings["Auto Sync Google Calendar"] : "true").toLowerCase().trim();
   if (autoSyncSetting === "false" || autoSyncSetting === "off" || autoSyncSetting === "0") {
     return { synced: false, reason: "Auto Sync Google Calendar disabled in Settings" };
@@ -1412,14 +1412,14 @@ function syncSubDutyCalendarEvent(subEmail, type, details, optionalSettings) {
 /**
  * Sends a notification email to a substitute.
  */
-function sendSubNotification(subEmail, type, details) {
+function sendSubNotification_(subEmail, type, details) {
   if (!subEmail) return;
 
   var subject = "";
   var body = "";
   var htmlBody = "";
 
-  var settings = getSettings();
+  var settings = getSettings_();
   var appUrl = settings["App URL"] || DEFAULT_APP_URL;
 
   var pTimeObj = (details.period && (details.isoDate || details.date) && typeof getPeriodTimeRangeForDate === "function")
@@ -1483,9 +1483,9 @@ function sendSubNotification(subEmail, type, details) {
     // Anytime an out-of-building substitute ("Substitute" role) has their coverage canceled,
     // also notify the Sub Coordinator(s) on the cancellation email.
     if (type === 'Canceled' && typeof isExternalSubstituteByEmailOrName_ === 'function') {
-      var ssForSub = getSS();
+      var ssForSub = getSS_();
       if (isExternalSubstituteByEmailOrName_(ssForSub, subEmail)) {
-        var coordEmails = getEmailsByRole(ssForSub, "sub coordinator");
+        var coordEmails = getEmailsByRole_(ssForSub, "sub coordinator");
         var targetSubLower = String(subEmail).trim().toLowerCase();
         var filteredCoords = [];
         for (var cIdx = 0; cIdx < coordEmails.length; cIdx++) {
@@ -1500,15 +1500,15 @@ function sendSubNotification(subEmail, type, details) {
       }
     }
 
-    enqueueEmail(subEmail, subject, body, emailOptions);
+    enqueueEmail_(subEmail, subject, body, emailOptions);
   } catch (e) {
     console.error("Failed to enqueue email to " + subEmail + ": " + e.message);
   }
 }
 
-function generatePrincipalsDigestHTML(dateObj) {
-  var ss = getSS();
-  var settings = getSettings();
+function generatePrincipalsDigestHTML_(dateObj) {
+  var ss = getSS_();
+  var settings = getSettings_();
   var appUrl = settings["App URL"] || DEFAULT_APP_URL;
 
   // Resolve target dates
@@ -1549,9 +1549,9 @@ function generatePrincipalsDigestHTML(dateObj) {
   };
 
   // Get data
-  var dateColors = getDateColorsCached(ss);
+  var dateColors = getDateColorsCached_(ss);
 
-  var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
+  var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
   var rosterData = rosterSheet.getDataRange().getValues();
   var nameLookup = {};
   var dutyLookup = {};
@@ -1563,8 +1563,8 @@ function generatePrincipalsDigestHTML(dateObj) {
     dutyLookup[nm] = String(rosterData[roIdx][3] || "").trim();
   }
 
-  var v2CompatDigest = (typeof readV2AbsenceDataCompat === "function") ? readV2AbsenceDataCompat(ss) : null;
-  var absenceSheet = !v2CompatDigest ? getSheetOrThrow(ss, "Absence Requests") : null;
+  var v2CompatDigest = (typeof readV2AbsenceDataCompat_ === "function") ? readV2AbsenceDataCompat_(ss) : null;
+  var absenceSheet = !v2CompatDigest ? getSheetOrThrow_(ss, "Absence Requests") : null;
   var absenceData = v2CompatDigest ? v2CompatDigest.absenceData : absenceSheet.getDataRange().getValues();
 
   var currentWeekAbsences = {};
@@ -1750,13 +1750,13 @@ function generatePrincipalsDigestHTML(dateObj) {
 }
 
 function runPrincipalsDigestWeekly() {
-  sendPrincipalsDigest(new Date());
+  sendPrincipalsDigest_(new Date());
 }
 
-function sendPrincipalsDigest(dateObj) {
-  var htmlBody = generatePrincipalsDigestHTML(dateObj);
-  var ss = getSS();
-  var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
+function sendPrincipalsDigest_(dateObj) {
+  var htmlBody = generatePrincipalsDigestHTML_(dateObj);
+  var ss = getSS_();
+  var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
   var rosterData = rosterSheet.getDataRange().getValues();
   var principals = [];
   
@@ -1775,7 +1775,7 @@ function sendPrincipalsDigest(dateObj) {
     return;
   }
   
-  var settings = getSettings();
+  var settings = getSettings_();
   var options = { htmlBody: htmlBody };
   if (settings["Email Sender Name"]) {
       options.name = settings["Email Sender Name"];
@@ -1787,16 +1787,16 @@ function sendPrincipalsDigest(dateObj) {
   var subject = "Weekly Principal's Digest - " + Utilities.formatDate(dateObj ? new Date(dateObj) : new Date(), Session.getScriptTimeZone(), "MM/dd/yyyy");
 
   for (var j = 0; j < principals.length; j++) {
-    sendEmailHelper(principals[j], subject, "", options, settings);
+    sendEmailHelper_(principals[j], subject, "", options, settings);
   }
   console.log("Sent Principal's Digest to " + principals.join(", "));
 }
 
 function generatePrincipalsDigestPreview(dateStr, clientEmail) {
-  var ss = getSS();
-  var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+  var ss = getSS_();
+  var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
   var roleLower = String(user.role || "").toLowerCase().trim();
-  var settings = getSettings(ss);
+  var settings = getSettings_(ss);
   var rolePermsStr = settings["RolePermissions"] || "{}";
   var isAuthorized = (
     roleLower === "admin" ||
@@ -1808,16 +1808,16 @@ function generatePrincipalsDigestPreview(dateStr, clientEmail) {
     throw new Error("Unauthorized to preview Principal's Digest.");
   }
   var dateObj = dateStr ? (typeof parseLocalDateSafe === "function" ? parseLocalDateSafe(dateStr) : new Date(dateStr)) : new Date();
-  return generatePrincipalsDigestHTML(dateObj);
+  return generatePrincipalsDigestHTML_(dateObj);
 }
 
-function sendDailySubFeedbackRequests() {
+function sendDailySubFeedbackRequests_() {
   try {
-    var ss = getSS();
-    var v2CompatFb = (typeof readV2AbsenceDataCompat === "function") ? readV2AbsenceDataCompat(ss) : null;
-    var mainSheet = !v2CompatFb ? getSheetOrThrow(ss, "Absence Requests") : null;
-    var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
-    var settings = getSettings(ss);
+    var ss = getSS_();
+    var v2CompatFb = (typeof readV2AbsenceDataCompat_ === "function") ? readV2AbsenceDataCompat_(ss) : null;
+    var mainSheet = !v2CompatFb ? getSheetOrThrow_(ss, "Absence Requests") : null;
+    var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
+    var settings = getSettings_(ss);
 
     var data = v2CompatFb ? v2CompatFb.absenceData : mainSheet.getDataRange().getValues();
     var rosterData = rosterSheet.getDataRange().getValues();
@@ -1904,7 +1904,7 @@ function sendDailySubFeedbackRequests() {
         bodyText += "\nThank you!";
         bodyHtml += "</ul><p>Thank you!</p>";
 
-        enqueueEmail(email, subject, bodyText, {htmlBody: bodyHtml});
+        enqueueEmail_(email, subject, bodyText, {htmlBody: bodyHtml});
     }
 
   } catch (e) {
@@ -1932,7 +1932,7 @@ function setupSubFeedbackTriggers() {
 function runSubFeedbackRequests() {
     var today = new Date().getDay();
     if (today > 0 && today < 6) { // Monday (1) to Friday (5)
-        sendDailySubFeedbackRequests();
+        sendDailySubFeedbackRequests_();
     }
 }
 

@@ -5,6 +5,20 @@
 var AUTH_TOKEN_PREFIX = "auth1|";
 var DEFAULT_AUTH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 var _cachedAuthTokenSecret = null;
+var PRIVILEGED_SSO_ROLES = {
+  "admin": true,
+  "hr": true,
+  "sub coordinator": true,
+  "principal": true
+};
+var LOGIN_OTP_COOLDOWN_MS = 60 * 1000;        // 60 seconds between sends per email
+var LOGIN_OTP_MAX_PER_HOUR = 5;               // max 5 OTP emails per rolling hour per email
+var LOGIN_OTP_WINDOW_MS = 60 * 60 * 1000;     // 1 hour
+var PRIVILEGED_SSO_ERROR_MSG = "Access Denied: Admin, HR, Sub Coordinator, and Principal accounts must sign in using Google Workspace SSO.";
+
+function isPrivilegedSsoRole_(role) {
+  return Boolean(PRIVILEGED_SSO_ROLES[String(role || "").trim().toLowerCase()]);
+}
 
 /**
  * Returns true if the current request is authenticated via a native Google Workspace SSO session.
@@ -82,7 +96,7 @@ function computeHmacHex_(payloadStr, secret) {
  * Creates a cryptographically signed session token ("auth1|<email>|<expiresAt>|<sig>")
  * after a manual-login user verifies their 6-digit email code.
  */
-function createSignedAuthToken(email, ttlMs) {
+function createSignedAuthToken_(email, ttlMs) {
   var cleanEmail = String(email || "").trim().toLowerCase();
   if (!cleanEmail || cleanEmail.indexOf("@") <= 0) return "";
   var duration = (typeof ttlMs === 'number' && !isNaN(ttlMs)) ? ttlMs : DEFAULT_AUTH_TOKEN_TTL_MS;
@@ -95,7 +109,7 @@ function createSignedAuthToken(email, ttlMs) {
 /**
  * Verifies a signed session token and returns the lowercase email if valid and unexpired, or "" otherwise.
  */
-function verifySignedAuthToken(tokenStr) {
+function verifySignedAuthToken_(tokenStr) {
   if (!tokenStr || typeof tokenStr !== 'string') return "";
   var trimmed = tokenStr.trim();
   if (trimmed.indexOf(AUTH_TOKEN_PREFIX) !== 0) return "";
@@ -128,7 +142,7 @@ function getActiveUserEmail(clientEmail) {
   if (clientEmail && typeof clientEmail === 'string') {
     var trimmed = clientEmail.trim();
     if (trimmed.indexOf(AUTH_TOKEN_PREFIX) === 0) {
-      return verifySignedAuthToken(trimmed);
+      return verifySignedAuthToken_(trimmed);
     }
   }
   return "";
@@ -323,7 +337,7 @@ function hasV2AbsenceSheets(ss) {
 /**
  * Ensures the `Absences` and `Coverage_Assignments` sheets exist with headers.
  */
-function ensureV2AbsenceSheets(ss) {
+function ensureV2AbsenceSheets_(ss) {
   if (!ss) return null;
   var absSheet = ss.getSheetByName("Absences");
   if (!absSheet && typeof ss.insertSheet === "function") {
@@ -567,16 +581,16 @@ function convertLegacyAbsenceRowToV2(row, rosterLookups, scheduleLookup, dateCol
  * Synchronizes one or more legacy `Absence Requests` rows into the v2 `Absences` and `Coverage_Assignments` sheets.
  * Safe no-op if the v2 sheets are not present on `ss`.
  */
-function syncV2SheetsForAbsenceRows(ss, legacyRows, optionalScheduleLookup, optionalRosterData, optionalDateColors, optionalSettings) {
+function syncV2SheetsForAbsenceRows_(ss, legacyRows, optionalScheduleLookup, optionalRosterData, optionalDateColors, optionalSettings) {
   try {
     if (!hasV2AbsenceSheets(ss) || !legacyRows || legacyRows.length === 0) return false;
     var absSheet = ss.getSheetByName("Absences");
     var asgSheet = ss.getSheetByName("Coverage_Assignments");
     if (!absSheet || !asgSheet) return false;
 
-    var rosterData = optionalRosterData || (typeof getRosterDataCached === "function" ? getRosterDataCached(ss) : []);
-    var settings = optionalSettings || (typeof getSettings === "function" ? getSettings(ss) : {});
-    var dateColors = optionalDateColors || (typeof getDateColorsCached === "function" ? getDateColorsCached(ss) : {});
+    var rosterData = optionalRosterData || (typeof getRosterDataCached_ === "function" ? getRosterDataCached_(ss) : []);
+    var settings = optionalSettings || (typeof getSettings_ === "function" ? getSettings_(ss) : {});
+    var dateColors = optionalDateColors || (typeof getDateColorsCached_ === "function" ? getDateColorsCached_(ss) : {});
 
     var existingAbsRaw = absSheet.getDataRange().getValues();
     var existingAsgRaw = asgSheet.getDataRange().getValues();
@@ -637,8 +651,8 @@ function syncV2SheetsForAbsenceRows(ss, legacyRows, optionalScheduleLookup, opti
 
       if (allPeriodsSnapshotted && Object.keys(syntheticLookup).length > 0) {
         scheduleLookup = syntheticLookup;
-      } else if (typeof getMasterScheduleData === "function" && typeof buildScheduleLookup === "function") {
-        var schedData = getMasterScheduleData();
+      } else if (typeof getMasterScheduleData_ === "function" && typeof buildScheduleLookup === "function") {
+        var schedData = getMasterScheduleData_();
         var activeTerm = String(settings["Term ID"] || "3601").trim();
         scheduleLookup = buildScheduleLookup(schedData, activeTerm);
       }
@@ -784,20 +798,20 @@ function syncV2SheetsForAbsenceRows(ss, legacyRows, optionalScheduleLookup, opti
 /**
  * Rebuilds the entire `Absences` and `Coverage_Assignments` sheets from the full `Absence Requests` table.
  */
-function rebuildAllV2AbsenceSheets(ss) {
-  ss = ss || getSS();
+function rebuildAllV2AbsenceSheets_(ss) {
+  ss = ss || getSS_();
   var mainSheet = ss.getSheetByName("Absence Requests");
   if (!mainSheet) return { success: false, error: "Absence Requests sheet not found." };
 
-  var sheets = ensureV2AbsenceSheets(ss);
+  var sheets = ensureV2AbsenceSheets_(ss);
   var absSheet = sheets.absSheet;
   var asgSheet = sheets.asgSheet;
 
   var legacyData = mainSheet.getDataRange().getValues();
-  var rosterData = typeof getRosterDataCached === "function" ? getRosterDataCached(ss) : [];
-  var settings = typeof getSettings === "function" ? getSettings(ss) : {};
-  var dateColors = typeof getDateColorsCached === "function" ? getDateColorsCached(ss) : {};
-  var schedData = typeof getMasterScheduleData === "function" ? getMasterScheduleData() : [];
+  var rosterData = typeof getRosterDataCached_ === "function" ? getRosterDataCached_(ss) : [];
+  var settings = typeof getSettings_ === "function" ? getSettings_(ss) : {};
+  var dateColors = typeof getDateColorsCached_ === "function" ? getDateColorsCached_(ss) : {};
+  var schedData = typeof getMasterScheduleData_ === "function" ? getMasterScheduleData_() : [];
   var activeTerm = String(settings["Term ID"] || "3601").trim();
   var scheduleLookup = typeof buildScheduleLookup === "function" ? buildScheduleLookup(schedData, activeTerm) : {};
   var rosterLookups = buildV2RosterLookups(rosterData);
@@ -835,7 +849,7 @@ function rebuildAllV2AbsenceSheets(ss) {
  * - `snapshottedScheduleLookup`: pre-joined `{ room, course }` map built directly from `Coverage_Assignments`
  *   so `getInitialPayload()` does not need to read `Master Schedule Cache` for every absence row.
  */
-function readV2AbsenceDataCompat(ss) {
+function readV2AbsenceDataCompat_(ss) {
   if (!hasV2AbsenceSheets(ss)) return null;
   var absSheet = ss.getSheetByName("Absences");
   var asgSheet = ss.getSheetByName("Coverage_Assignments");
@@ -848,7 +862,7 @@ function readV2AbsenceDataCompat(ss) {
   var assignmentsByAbsenceId = {};
   var snapshottedScheduleLookup = {};
   var hasMissingScheduleSnapshots = false;
-  var v2Settings = typeof getSettings === "function" ? getSettings(ss) : {};
+  var v2Settings = typeof getSettings_ === "function" ? getSettings_(ss) : {};
 
   for (var g = 1; g < asgValues.length; g++) {
     var gRow = asgValues[g];
@@ -984,9 +998,9 @@ function readV2AbsenceDataCompat(ss) {
  * Reads directly from the normalized v2 tables (`Absences` + `Coverage_Assignments`),
  * falling back to legacy `Absence Requests` only if the v2 sheets are absent (e.g. in legacy test mocks).
  */
-function readAbsenceDataFromStore(ss) {
-  ss = ss || getSS();
-  var v2Compat = readV2AbsenceDataCompat(ss);
+function readAbsenceDataFromStore_(ss) {
+  ss = ss || getSS_();
+  var v2Compat = readV2AbsenceDataCompat_(ss);
   if (v2Compat && Array.isArray(v2Compat.absenceData)) {
     return v2Compat.absenceData;
   }
@@ -1002,12 +1016,93 @@ function readAbsenceDataFromStore(ss) {
   ]];
 }
 
+var PS_SCRIPT_PROPERTY_KEYS = ["PS_URL", "PS_CLIENT_ID", "PS_CLIENT_SECRET"];
+
+/**
+ * Reads PowerSchool API config from ScriptProperties, falling back to (and auto-migrating
+ * from) the Settings sheet so credentials stay out of spreadsheet exports.
+ */
+function getPowerSchoolConfig_(optionalSettings) {
+  var settings = optionalSettings || (typeof getSettings_ === "function" ? getSettings_() : {});
+  var config = { PS_URL: "", PS_CLIENT_ID: "", PS_CLIENT_SECRET: "" };
+  var props = null;
+  try {
+    if (typeof PropertiesService !== "undefined" && PropertiesService && typeof PropertiesService.getScriptProperties === "function") {
+      props = PropertiesService.getScriptProperties();
+    }
+  } catch (e) {
+    props = null;
+  }
+
+  for (var i = 0; i < PS_SCRIPT_PROPERTY_KEYS.length; i++) {
+    var key = PS_SCRIPT_PROPERTY_KEYS[i];
+    var propVal = "";
+    if (props && typeof props.getProperty === "function") {
+      try {
+        propVal = String(props.getProperty(key) || "").trim();
+      } catch (e) {}
+    }
+    if (propVal) {
+      config[key] = propVal;
+    } else {
+      var sheetVal = settings && settings[key] ? String(settings[key]).trim() : "";
+      config[key] = sheetVal;
+      if (sheetVal && props && typeof props.setProperty === "function") {
+        try {
+          props.setProperty(key, sheetVal);
+        } catch (e) {}
+      }
+    }
+  }
+  return config;
+}
+
+/**
+ * Persists PowerSchool API config keys into ScriptProperties.
+ * Returns true if ScriptProperties handled the write, false if unavailable.
+ */
+function savePowerSchoolConfig_(patch) {
+  if (!patch || typeof patch !== "object") return false;
+  var hasPsKey = false;
+  for (var i = 0; i < PS_SCRIPT_PROPERTY_KEYS.length; i++) {
+    if (Object.prototype.hasOwnProperty.call(patch, PS_SCRIPT_PROPERTY_KEYS[i])) {
+      hasPsKey = true;
+      break;
+    }
+  }
+  if (!hasPsKey) return false;
+  try {
+    if (typeof PropertiesService !== "undefined" && PropertiesService && typeof PropertiesService.getScriptProperties === "function") {
+      var props = PropertiesService.getScriptProperties();
+      for (var j = 0; j < PS_SCRIPT_PROPERTY_KEYS.length; j++) {
+        var key = PS_SCRIPT_PROPERTY_KEYS[j];
+        if (!Object.prototype.hasOwnProperty.call(patch, key)) continue;
+        var rawVal = patch[key] === undefined || patch[key] === null ? "" : String(patch[key]).trim();
+        if (key === "PS_CLIENT_SECRET" && rawVal === MASKED_SECRET_VALUE) {
+          continue;
+        }
+        if (rawVal === "") {
+          if (typeof props.deleteProperty === "function") {
+            props.deleteProperty(key);
+          } else if (typeof props.setProperty === "function") {
+            props.setProperty(key, "");
+          }
+        } else if (typeof props.setProperty === "function") {
+          props.setProperty(key, rawVal);
+        }
+      }
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
 /**
  * Returns a copy of settings safe to send to client payloads.
  * - When includeAdminFields is false (general initial payload), strips PowerSchool API credentials.
  * - When includeAdminFields is true (Settings page), masks PS_CLIENT_SECRET if present.
  */
-function sanitizeSettingsForClient(settings, includeAdminFields) {
+function sanitizeSettingsForClient_(settings, includeAdminFields) {
   var safe = {};
   if (!settings) return safe;
   var sensitiveKeys = { "PS_CLIENT_SECRET": true, "PS_CLIENT_ID": true, "PS_URL": true };
@@ -1025,10 +1120,10 @@ function sanitizeSettingsForClient(settings, includeAdminFields) {
 }
 
 
-function notifyAdminOfError(funcName, e) {
+function notifyAdminOfError_(funcName, e) {
   console.error("Global Error in " + funcName + ": " + e.message + "\nStack: " + e.stack);
   try {
-    var settings = getSettings();
+    var settings = getSettings_();
     var adminEmail = settings["Redirect Email"];
     var senderName = settings["Email Sender Name"] || "Cathedral Sub App";
     var replyToEmail = settings["Reply To Email"] || "";
@@ -1100,7 +1195,7 @@ function include(filename) {
 /**
  * Returns the active spreadsheet.
  */
-function getSS() {
+function getSS_() {
   return SpreadsheetApp.getActiveSpreadsheet();
 }
 
@@ -1112,7 +1207,7 @@ function getSS() {
  * @returns {SpreadsheetApp.Sheet} The requested sheet.
  * @throws {Error} If the sheet is not found.
  */
-function getSheetOrThrow(ss, sheetName) {
+function getSheetOrThrow_(ss, sheetName) {
   var sheet = ss.getSheetByName(sheetName);
   if (!sheet && sheetName === "PayPeriods") {
     sheet = ss.getSheetByName("Payperiods");
@@ -1162,7 +1257,7 @@ function assertPermission(user, viewName, customErrorMessage) {
   var lowerRole = user.role.toLowerCase();
   if (lowerRole === "admin") return; // Admin bypass
 
-  var settings = getSettings();
+  var settings = getSettings_();
   var rolePermissionsStr = settings["RolePermissions"] || "{}";
 
   if (!hasPermission(lowerRole, viewName, rolePermissionsStr)) {
@@ -1170,11 +1265,11 @@ function assertPermission(user, viewName, customErrorMessage) {
   }
 }
 
-function getUserData(ss, clientEmail) {
+function getUserData_(ss, clientEmail) {
   var email = getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined);
-  ss = ss || getSS();
+  ss = ss || getSS_();
   
-  var rosterData = getRosterDataCached(ss);
+  var rosterData = getRosterDataCached_(ss);
   var name = null;
   var role = null;
   var targetEmail = String(email).toLowerCase();
@@ -1192,11 +1287,11 @@ function getUserData(ss, clientEmail) {
     throw new Error("Access Denied: Please Contact Technology@gocathedral.com");
   }
 
-  if (String(role || "").trim().toLowerCase() === "admin" && !isGoogleSsoSessionActive()) {
-    throw new Error("Access Denied: Admin accounts must sign in using Google Workspace SSO.");
+  if (isPrivilegedSsoRole_(role) && !isGoogleSsoSessionActive()) {
+    throw new Error(PRIVILEGED_SSO_ERROR_MSG);
   }
 
-  var settings = getSettings(ss);
+  var settings = getSettings_(ss);
   var appUrl = settings["App URL"] || DEFAULT_APP_URL;
   var urgencyCutoffTime = settings["Urgency Cutoff Time"] || "15";
   var defaultAbsenceReasons = JSON.stringify([
@@ -1267,9 +1362,9 @@ function getPeriodSortValue(p) {
  * @param {string} details - A description of the action.
  * @param {string} [clientEmail] - Optional fallback email from caller.
  */
-function logAuditAction(actionType, targetId, details, clientEmail) {
+function logAuditAction_(actionType, targetId, details, clientEmail) {
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var auditSheet = ss.getSheetByName("Audit Log");
     if (!auditSheet) return; // Fail silently if not set up
 
@@ -1289,8 +1384,8 @@ function logAuditAction(actionType, targetId, details, clientEmail) {
 
 function getAuditLogs(startDateStr, endDateStr, clientEmail) {
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
     var auditSheet = ss.getSheetByName("Audit Log");
@@ -1333,7 +1428,7 @@ function getAuditLogs(startDateStr, endDateStr, clientEmail) {
     // Reverse to show newest first
     return logs.reverse();
   } catch (err) {
-    notifyAdminOfError("getAuditLogs", err);
+    notifyAdminOfError_("getAuditLogs", err);
     throw new Error("Failed to load audit logs: " + err.message);
   }
 }
@@ -1435,7 +1530,7 @@ var DEFAULT_PERIOD_BELL_TIMES = {
  * for a given date string.
  */
 function resolveTermIdForDate(dateStr, optionalSettings) {
-  var settings = optionalSettings || (typeof getSettings === "function" ? getSettings() : {});
+  var settings = optionalSettings || (typeof getSettings_ === "function" ? getSettings_() : {});
   var configuredTerm = String(settings["Term ID"] || "3601").trim();
   var termNum = parseInt(configuredTerm, 10);
   var yearPrefix = !isNaN(termNum) && termNum >= 100 ? Math.floor(termNum / 100) : 36;
@@ -1587,7 +1682,7 @@ function resolveStaffDutyForDate(rawDutyStr, dateRaw, optionalSettings) {
   if (!/(?:^|[|;/])\s*(?:S[12]|Sem(?:ester)?\s*[12]|\d{4})\s*[:=]/i.test(raw)) {
     return raw;
   }
-  var settings = optionalSettings || (typeof getSettings === "function" ? getSettings() : {});
+  var settings = optionalSettings || (typeof getSettings_ === "function" ? getSettings_() : {});
   var targetTerm = (typeof resolveTermIdForDate === "function")
     ? String(resolveTermIdForDate(dateRaw, settings) || "").trim()
     : String(settings["Term ID"] || "3601").trim();
@@ -1634,8 +1729,8 @@ function getPeriodTimeRangeForDate(dateStr, period, optionalDateColors, optional
   var isoDate = typeof getStandardizedDateString === "function" ? getStandardizedDateString(dateStr) : String(dateStr).trim();
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
 
-  var settings = optionalSettings || (typeof getSettings === "function" ? getSettings() : {});
-  var dateColors = optionalDateColors || (typeof getDateColorsCached === "function" ? getDateColorsCached() : {});
+  var settings = optionalSettings || (typeof getSettings_ === "function" ? getSettings_() : {});
+  var dateColors = optionalDateColors || (typeof getDateColorsCached_ === "function" ? getDateColorsCached_() : {});
   var dayColor = (dateColors && dateColors[isoDate]) ? String(dateColors[isoDate]).trim() : "Green";
   if (dayColor === "No School") return null;
 
@@ -1652,8 +1747,8 @@ function getPeriodTimeRangeForDate(dateStr, period, optionalDateColors, optional
   }
 
   var scheduleName = dayColor;
-  if (typeof getDateBellScheduleNamesCached === "function") {
-    var cachedSchedMap = getDateBellScheduleNamesCached();
+  if (typeof getDateBellScheduleNamesCached_ === "function") {
+    var cachedSchedMap = getDateBellScheduleNamesCached_();
     if (cachedSchedMap && cachedSchedMap[isoDate] && bellTimesMap[cachedSchedMap[isoDate]]) {
       scheduleName = cachedSchedMap[isoDate];
     }
@@ -1736,8 +1831,8 @@ function requestLoginVerificationCode(rawEmail) {
       return { success: false, error: "Please enter a valid staff email address." };
     }
 
-    var ss = getSS();
-    var rosterData = getRosterDataCached(ss);
+    var ss = getSS_();
+    var rosterData = getRosterDataCached_(ss);
     var name = null;
     var role = null;
 
@@ -1755,26 +1850,55 @@ function requestLoginVerificationCode(rawEmail) {
       return { success: false, error: "Access Denied: Please Contact Technology@gocathedral.com" };
     }
 
-    if (String(role).toLowerCase() === "admin") {
-      logAuditAction("LOGIN_OTP_BLOCKED_ADMIN", targetEmail, "Blocked manual login OTP request for Admin account.");
+    if (isPrivilegedSsoRole_(role)) {
+      logAuditAction_("LOGIN_OTP_BLOCKED_PRIVILEGED", targetEmail, "Blocked manual login OTP request for privileged role: " + role);
       return {
         success: false,
-        error: "Access Denied: Admin accounts must sign in using Google Workspace SSO."
+        error: PRIVILEGED_SSO_ERROR_MSG
+      };
+    }
+
+    var cache = CacheService.getScriptCache();
+    var rateKey = "LOGIN_OTP_RATE_" + targetEmail;
+    var now = Date.now();
+    var rateRecord = null;
+    try {
+      var rawRateJson = cache.get(rateKey);
+      if (rawRateJson) {
+        rateRecord = JSON.parse(rawRateJson);
+      }
+    } catch (rateParseErr) {
+      rateRecord = null;
+    }
+
+    if (rateRecord && rateRecord.lastSentAt && (now - rateRecord.lastSentAt) < LOGIN_OTP_COOLDOWN_MS) {
+      var waitSec = Math.ceil((LOGIN_OTP_COOLDOWN_MS - (now - rateRecord.lastSentAt)) / 1000);
+      return {
+        success: false,
+        error: "Please wait " + waitSec + " seconds before requesting another verification code."
+      };
+    }
+
+    if (rateRecord && rateRecord.windowStart && (now - rateRecord.windowStart) < LOGIN_OTP_WINDOW_MS && rateRecord.count >= LOGIN_OTP_MAX_PER_HOUR) {
+      logAuditAction_("LOGIN_OTP_RATE_LIMITED", targetEmail, "Hourly OTP send limit reached.");
+      return {
+        success: false,
+        error: "Too many verification code requests. Please try again later."
       };
     }
 
     var codeNum = Math.floor(100000 + Math.random() * 900000);
     var codeStr = String(codeNum);
-    var cache = CacheService.getScriptCache();
     var cacheKey = "LOGIN_OTP_" + targetEmail;
     var otpPayload = JSON.stringify({
       code: codeStr,
       attempts: 0,
-      createdAt: Date.now()
+      createdAt: now
     });
     cache.put(cacheKey, otpPayload, 600); // 10 minutes TTL
 
-    var settings = getSettings(ss);
+    var settings = getSettings_(ss);
+    var safeNameHtml = (typeof escapeHtmlServer_ === "function") ? escapeHtmlServer_(name) : name;
     var subject = "Cathedral Sub App - Your Login Verification Code (" + codeStr + ")";
     var plainBody =
       "Hello " + name + ",\n\n" +
@@ -1786,7 +1910,7 @@ function requestLoginVerificationCode(rawEmail) {
     var htmlBody =
       '<div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px; color: #1f2937;">' +
         '<h2 style="color: #002147; margin-top: 0;">Cathedral Sub Coverage</h2>' +
-        '<p>Hello <strong>' + name + '</strong>,</p>' +
+        '<p>Hello <strong>' + safeNameHtml + '</strong>,</p>' +
         '<p>Use the 6-digit verification code below to complete your sign-in:</p>' +
         '<div style="background-color: #f3f4f6; border-radius: 8px; padding: 16px; text-align: center; margin: 20px 0;">' +
           '<span style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #002147;">' + codeStr + '</span>' +
@@ -1794,8 +1918,15 @@ function requestLoginVerificationCode(rawEmail) {
         '<p style="font-size: 13px; color: #6b7280;">This code will expire in 10 minutes. If you did not request this code, please ignore this email.</p>' +
       '</div>';
 
-    sendEmailHelper(targetEmail, subject, plainBody, { htmlBody: htmlBody }, settings);
-    logAuditAction("LOGIN_OTP_SENT", targetEmail, "Sent 6-digit login verification code.");
+    sendEmailHelper_(targetEmail, subject, plainBody, { htmlBody: htmlBody }, settings);
+    var withinWindow = Boolean(rateRecord && rateRecord.windowStart && (now - rateRecord.windowStart) < LOGIN_OTP_WINDOW_MS);
+    var nextRate = {
+      lastSentAt: now,
+      windowStart: withinWindow ? rateRecord.windowStart : now,
+      count: withinWindow ? ((rateRecord.count || 0) + 1) : 1
+    };
+    cache.put(rateKey, JSON.stringify(nextRate), 3600);
+    logAuditAction_("LOGIN_OTP_SENT", targetEmail, "Sent 6-digit login verification code.");
 
     return {
       success: true,
@@ -1824,8 +1955,8 @@ function verifyLoginCode(rawEmail, rawCode) {
       return { success: false, error: "Please enter a valid 6-digit verification code." };
     }
 
-    var ss = getSS();
-    var rosterData = getRosterDataCached(ss);
+    var ss = getSS_();
+    var rosterData = getRosterDataCached_(ss);
     var name = null;
     var role = null;
 
@@ -1843,11 +1974,11 @@ function verifyLoginCode(rawEmail, rawCode) {
       return { success: false, error: "Access Denied: Please Contact Technology@gocathedral.com" };
     }
 
-    if (String(role).toLowerCase() === "admin") {
-      logAuditAction("LOGIN_OTP_BLOCKED_ADMIN", targetEmail, "Blocked manual login OTP verification for Admin account.");
+    if (isPrivilegedSsoRole_(role)) {
+      logAuditAction_("LOGIN_OTP_BLOCKED_PRIVILEGED", targetEmail, "Blocked manual login OTP verification for privileged role: " + role);
       return {
         success: false,
-        error: "Access Denied: Admin accounts must sign in using Google Workspace SSO."
+        error: PRIVILEGED_SSO_ERROR_MSG
       };
     }
 
@@ -1875,7 +2006,7 @@ function verifyLoginCode(rawEmail, rawCode) {
     var attempts = (otpRecord && typeof otpRecord.attempts === "number") ? otpRecord.attempts : 0;
     if (attempts >= 5) {
       cache.remove(cacheKey);
-      logAuditAction("LOGIN_OTP_LOCKED", targetEmail, "Exceeded maximum OTP verification attempts.");
+      logAuditAction_("LOGIN_OTP_LOCKED", targetEmail, "Exceeded maximum OTP verification attempts.");
       return {
         success: false,
         error: "Too many incorrect attempts. Please request a new verification code."
@@ -1886,7 +2017,7 @@ function verifyLoginCode(rawEmail, rawCode) {
       otpRecord.attempts = attempts + 1;
       if (otpRecord.attempts >= 5) {
         cache.remove(cacheKey);
-        logAuditAction("LOGIN_OTP_LOCKED", targetEmail, "Exceeded maximum OTP verification attempts.");
+        logAuditAction_("LOGIN_OTP_LOCKED", targetEmail, "Exceeded maximum OTP verification attempts.");
         return {
           success: false,
           error: "Too many incorrect attempts. Please request a new verification code."
@@ -1901,8 +2032,8 @@ function verifyLoginCode(rawEmail, rawCode) {
 
     // Success: consume OTP so it cannot be reused and issue a signed session token
     cache.remove(cacheKey);
-    var authToken = createSignedAuthToken(targetEmail);
-    logAuditAction("LOGIN_OTP_VERIFIED", targetEmail, "Verified 6-digit email code for manual login.");
+    var authToken = createSignedAuthToken_(targetEmail);
+    logAuditAction_("LOGIN_OTP_VERIFIED", targetEmail, "Verified 6-digit email code for manual login.");
 
     return {
       success: true,

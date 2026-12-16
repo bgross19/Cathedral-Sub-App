@@ -82,7 +82,7 @@ function lookupTeacherScheduleInfo(scheduleLookup, email, period, dateStr, optio
 
 function getInitialPayload(clientEmail, requestedComponents) {
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var email = getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     var targetEmail = String(email).toLowerCase();
 
@@ -96,8 +96,8 @@ function getInitialPayload(clientEmail, requestedComponents) {
     var want = function(comp) { return wantAll || wantMap[comp] === true; };
 
     // 1. Fetch required sheets (using cached roster data)
-    var rosterData = getRosterDataCached(ss);
-    var settings = getSettings(ss);
+    var rosterData = getRosterDataCached_(ss);
+    var settings = getSettings_(ss);
     var activeTermId = String(settings["Term ID"] || "3601").trim();
 
     var sortPeriodList = function(arr) {
@@ -157,20 +157,20 @@ function getInitialPayload(clientEmail, requestedComponents) {
     }
 
     var needAbsenceData = wantAll || want("myAbsences") || want("myPastAbsences") || want("mySubDuties") || want("myPastSubDuties") || want("todaysAbsences") || want("quickCover") || want("adminData") || want("hrData");
-    var v2Compat = (needAbsenceData && typeof readV2AbsenceDataCompat === "function") ? readV2AbsenceDataCompat(ss) : null;
-    var mainSheet = (needAbsenceData && !v2Compat) ? getSheetOrThrow(ss, "Absence Requests") : null;
+    var v2Compat = (needAbsenceData && typeof readV2AbsenceDataCompat_ === "function") ? readV2AbsenceDataCompat_(ss) : null;
+    var mainSheet = (needAbsenceData && !v2Compat) ? getSheetOrThrow_(ss, "Absence Requests") : null;
     var absenceData = v2Compat ? v2Compat.absenceData : (mainSheet ? mainSheet.getDataRange().getValues() : []);
 
     var needScheduleData = (!rosterHasPrecomputedSchedules && (wantAll || want("userData") || want("staffList"))) || ((!v2Compat || v2Compat.hasMissingScheduleSnapshots) && (want("mySubDuties") || want("myPastSubDuties") || want("todaysAbsences") || want("quickCover") || want("adminData") || want("hrData")));
-    var scheduleData = needScheduleData ? getMasterScheduleData() : [];
+    var scheduleData = needScheduleData ? getMasterScheduleData_() : [];
 
     var needPayPeriods = want("hrData");
     var payPeriodsSheet = needPayPeriods ? (ss.getSheetByName("PayPeriods") || ss.getSheetByName("Payperiods")) : null;
     var payPeriodsData = payPeriodsSheet ? payPeriodsSheet.getDataRange().getValues() : [];
 
     var needDates = want("dateColors") || want("hrData");
-    var dateColors = needDates ? getDateColorsCached(ss) : {};
-    var dateBellScheduleNames = (needDates && typeof getDateBellScheduleNamesCached === "function") ? getDateBellScheduleNamesCached(ss) : {};
+    var dateColors = needDates ? getDateColorsCached_(ss) : {};
+    var dateBellScheduleNames = (needDates && typeof getDateBellScheduleNamesCached_ === "function") ? getDateBellScheduleNamesCached_(ss) : {};
 
 
 
@@ -205,8 +205,8 @@ function getInitialPayload(clientEmail, requestedComponents) {
     var userName = String(name).trim().toLowerCase();
     var lowerRole = String(role).toLowerCase();
 
-    if (lowerRole === "admin" && !isGoogleSsoSessionActive()) {
-      throw new Error("Access Denied: Admin accounts must sign in using Google Workspace SSO.");
+    if (isPrivilegedSsoRole_(role) && !isGoogleSsoSessionActive()) {
+      throw new Error(PRIVILEGED_SSO_ERROR_MSG);
     }
 
     // Compute teacherSchedule (default active term) and teacherScheduleByTerm (all terms)
@@ -594,7 +594,7 @@ function getInitialPayload(clientEmail, requestedComponents) {
     todaysAbsences.sort(sortJobs);
 
 
-    var safeSettings = sanitizeSettingsForClient(settings, false);
+    var safeSettings = sanitizeSettingsForClient_(settings, false);
 
     var payload = {
       userData: userData,
@@ -614,7 +614,7 @@ function getInitialPayload(clientEmail, requestedComponents) {
     if (want("staffList") && (permissions["Admin Dashboard"] || permissions["HR Dashboard"] || permissions["Today at a Glance"] || permissions["Add Request on Behalf"])) {
       // Staff List
       var staffList = [];
-      var allSubAvail = getAllSubstituteAvailability();
+      var allSubAvail = getAllSubstituteAvailability_();
 
       // Pre-calculate all staff schedules (using Staff Roster pre-computed schedules when available, or Master Schedule fallback)
       var allSchedules = rosterHasPrecomputedSchedules ? rosterSchedulesByEmail : {};
@@ -714,7 +714,7 @@ function getInitialPayload(clientEmail, requestedComponents) {
 
     // --- 5. Extract HR data if applicable ---
     if (want("subAvailability") && lowerRole === 'substitute') {
-      payload.subAvailability = getSubstituteAvailability(email);
+      payload.subAvailability = getSubstituteAvailability_(email);
     }
 
     if (wantHrData) {
@@ -763,7 +763,7 @@ function getInitialPayload(clientEmail, requestedComponents) {
     return payload;
 
   } catch (err) {
-    notifyAdminOfError("getInitialPayload", err);
+    notifyAdminOfError_("getInitialPayload", err);
     throw new Error("Failed to get initial payload: " + err.message);
   }
 }
@@ -787,7 +787,7 @@ function refreshData(components, clientEmail) {
     }
     return response;
   } catch (e) {
-    notifyAdminOfError("refreshData", e);
+    notifyAdminOfError_("refreshData", e);
     throw new Error("Failed to refresh data: " + e.message);
   }
 }

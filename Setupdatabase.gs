@@ -3,7 +3,7 @@
  * Run this function once from the Apps Script editor.
  */
 function setupDatabase() {
-  var ss = getSS();
+  var ss = getSS_();
 
   // 1. Audit Log Sheet
   var auditSheet = ss.getSheetByName("Audit Log");
@@ -128,14 +128,12 @@ function setupDatabase() {
  */
 function migrateAbsenceRequestsToV2(clientEmail) {
   try {
-    var ss = getSS();
-    if (clientEmail !== undefined) {
-      var user = getUserData(ss, clientEmail);
-      assertRole(user, "admin");
-    }
-    var result = rebuildAllV2AbsenceSheets(ss);
+    var ss = getSS_();
+    var user = getUserData_(ss, clientEmail);
+    assertRole(user, "admin");
+    var result = rebuildAllV2AbsenceSheets_(ss);
     if (result && result.success) {
-      logAuditAction(
+      logAuditAction_(
         "V2_SCHEMA_MIGRATED",
         "Absences,Coverage_Assignments",
         "Synced " + result.absencesCount + " absences and " + result.assignmentsCount + " coverage assignments",
@@ -144,7 +142,7 @@ function migrateAbsenceRequestsToV2(clientEmail) {
     }
     return result;
   } catch (err) {
-    notifyAdminOfError("migrateAbsenceRequestsToV2", err);
+    notifyAdminOfError_("migrateAbsenceRequestsToV2", err);
     return { success: false, error: err.message };
   }
 }
