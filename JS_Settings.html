@@ -29,8 +29,8 @@
         tabBtns.forEach(btn => {
           const btnEl = document.getElementById('btn-' + btn);
           if (btnEl) {
-            btnEl.classList.remove('text-[#002147]', 'font-semibold', 'border-b-2', 'border-[#002147]');
-            btnEl.classList.add('text-gray-500', 'font-medium');
+            btnEl.classList.remove('bg-white', 'text-[#002147]', 'font-semibold', 'shadow-sm', 'ring-1', 'ring-slate-900/5', 'border-b-2', 'border-[#002147]');
+            btnEl.classList.add('text-slate-600', 'hover:text-[#002147]', 'font-medium');
           }
         });
 
@@ -44,8 +44,8 @@
         // Highlight active tab button
         const activeBtn = document.getElementById('btn-' + tabId);
         if (activeBtn) {
-          activeBtn.classList.remove('text-gray-500', 'font-medium');
-          activeBtn.classList.add('text-[#002147]', 'font-semibold', 'border-b-2', 'border-[#002147]');
+          activeBtn.classList.remove('text-slate-600', 'hover:text-[#002147]', 'font-medium', 'text-gray-500');
+          activeBtn.classList.add('bg-white', 'text-[#002147]', 'font-semibold', 'shadow-sm', 'ring-1', 'ring-slate-900/5');
         }
       }
 
@@ -1439,6 +1439,7 @@
           if (hrView) hrView.classList.add('hidden');
           if (atAGlanceView) atAGlanceView.classList.add('hidden');
           settingsView.classList.remove('hidden');
+          if (typeof updateActiveNavState === 'function') updateActiveNavState('settings');
 
           // load Settings Data
           if (userRole !== 'teacher' && userRole !== 'substitute') {
@@ -1469,6 +1470,7 @@
         } else {
           settingsView.classList.add('hidden');
           mainContent.classList.remove('hidden');
+          if (typeof updateActiveNavState === 'function') updateActiveNavState('home');
         }
       }
 </script>

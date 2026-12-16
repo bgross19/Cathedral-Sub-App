@@ -15,6 +15,7 @@
           if (atAGlanceView) atAGlanceView.classList.add('hidden');
           if (settingsView) settingsView.classList.add('hidden');
           adminView.classList.remove('hidden');
+          if (typeof updateActiveNavState === 'function') updateActiveNavState('admin');
 
           const today = new Date();
           const offset = today.getTimezoneOffset() * 60000;
@@ -32,6 +33,7 @@
         } else {
           adminView.classList.add('hidden');
           mainContent.classList.remove('hidden');
+          if (typeof updateActiveNavState === 'function') updateActiveNavState('home');
         }
       }
 
@@ -48,6 +50,7 @@
           if (hrView) hrView.classList.add('hidden');
           if (settingsView) settingsView.classList.add('hidden');
           atAGlanceView.classList.remove('hidden');
+          if (typeof updateActiveNavState === 'function') updateActiveNavState('glance');
 
           if (adminDataRaw.length === 0) {
             loadAdminDashboardData(true); // pass flag to indicate it should render atAGlance when done
@@ -64,6 +67,7 @@
         } else {
           atAGlanceView.classList.add('hidden');
           mainContent.classList.remove('hidden');
+          if (typeof updateActiveNavState === 'function') updateActiveNavState('home');
         }
       }
 
@@ -391,11 +395,11 @@
         const btnRequest = document.getElementById('adminToggleRequest');
 
         if (viewType === 'period') {
-          btnPeriod.className = "flex-1 py-1.5 px-4 rounded-lg border-2 border-[#00843D] bg-[#00843D] text-white font-bold transition-colors";
-          btnRequest.className = "flex-1 py-1.5 px-4 rounded-lg border-2 border-gray-200 text-gray-500 font-bold transition-colors";
+          btnPeriod.className = "flex-1 py-1.5 px-4 rounded-lg bg-[#00843D] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all";
+          btnRequest.className = "flex-1 py-1.5 px-4 rounded-lg text-slate-600 hover:text-[#002147] text-xs sm:text-sm font-medium transition-all";
         } else {
-          btnRequest.className = "flex-1 py-1.5 px-4 rounded-lg border-2 border-[#00843D] bg-[#00843D] text-white font-bold transition-colors";
-          btnPeriod.className = "flex-1 py-1.5 px-4 rounded-lg border-2 border-gray-200 text-gray-500 font-bold transition-colors";
+          btnRequest.className = "flex-1 py-1.5 px-4 rounded-lg bg-[#00843D] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all";
+          btnPeriod.className = "flex-1 py-1.5 px-4 rounded-lg text-slate-600 hover:text-[#002147] text-xs sm:text-sm font-medium transition-all";
         }
 
         renderAdminTable();
