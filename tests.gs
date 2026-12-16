@@ -1807,6 +1807,245 @@ function runTests() {
     });
   });
 
+  describe("S2 Rollover & Assignment Guardrails", function() {
+    it("merges full-year (3600) with S2 (3603), enforces partial-day/double-booking/Advisory AM-PM checks, locks SubAvailability, and includes rangeString in Pay Period email subject", function() {
+      resetMocks();
+
+      // 1. mergeSchedulePeriodsForTerm merges full-year (3600) + S2 (3603)
+      var mergedS2 = mergeSchedulePeriodsForTerm({ "3600": ["4"], "3601": ["1"], "3603": ["2", "4"] }, "3603");
+      assert(Array.isArray(mergedS2) && mergedS2.join(",") === "2,4", "Expected 3603 + 3600 to merge to ['2','4'], got: " + JSON.stringify(mergedS2));
+      assert(mergeSchedulePeriodsForTerm({ "3601": ["1"] }, "3603") === null, "Expected null when neither target term nor full-year term exists");
+
+      // Setup mocks for assignSubToPeriod, saveSubstituteAvailability, and approvePayPeriod
+      var origGetSS = getSS;
+      var origGetSettings = getSettings;
+      var origSendEmailHelper = sendEmailHelper;
+      var origEnqueueEmail = enqueueEmail;
+      var origLockService = typeof LockService !== 'undefined' ? LockService : undefined;
+      var origSession = typeof Session !== 'undefined' ? Session : undefined;
+      var origCacheService = typeof CacheService !== 'undefined' ? CacheService : undefined;
+      var origUtilities = typeof Utilities !== 'undefined' ? Utilities : undefined;
+
+      var lockCalls = { waited: 0, released: 0 };
+      global.LockService = {
+        getScriptLock: function() {
+          return {
+            waitLock: function() { lockCalls.waited++; },
+            releaseLock: function() { lockCalls.released++; }
+          };
+        }
+      };
+      var activeSessionEmail = "admin@gocathedral.com";
+      global.Session = {
+        getScriptTimeZone: function() { return "America/Indiana/Indianapolis"; },
+        getActiveUser: function() { return { getEmail: function() { return activeSessionEmail; } }; }
+      };
+      global.CacheService = {
+        getScriptCache: function() {
+          return { get: function() { return null; }, put: function() {}, remove: function() {} };
+        }
+      };
+      global.Utilities = {
+        formatDate: function(d) { return "2027-02-10"; },
+        newBlob: function(content, mime, name) { return { content: content, mime: mime, name: name }; }
+      };
+
+      var absHeaders = [
+        "ID", "Timestamp", "Email", "Date", "Periods", "Reason", "Duration",
+        "Urgency", "Instructions", "Period 1 Sub", "Period 2 Sub", "Period 3 Sub",
+        "Period 4 Sub", "Period 5 Sub", "Period 6 Sub", "Period 7 Sub", "Period 8 Sub",
+        "Period 0 Sub", "Advisory Sub", "Status", "Sub Plan URL", "Sub Feedback"
+      ];
+      var mockAbsRows = [
+        absHeaders,
+        [
+          "s2-abs-1", "2027-02-01 08:00:00", "absent1@gocathedral.com", "2027-02-10", "1, 4, Advisory",
+          "Personal", "Partial Day", "Standard (Advanced Notice)", "",
+          "", "", "", "", "", "", "", "", "", "", "Active", "", ""
+        ],
+        [
+          "s2-abs-2", "2027-02-01 08:05:00", "absent2@gocathedral.com", "2027-02-10", "1, 2",
+          "Personal", "Partial Day", "Standard (Advanced Notice)", "",
+          "Teacher, FreeSub", "", "", "", "", "", "", "", "", "", "Active", "", ""
+        ],
+        [
+          "s2-abs-3", "2027-02-01 08:10:00", "partial@gocathedral.com", "2027-02-10", "4",
+          "Personal", "Partial Day", "Standard (Advanced Notice)", "",
+          "", "", "", "", "", "", "", "", "", "", "Active", "", ""
+        ]
+      ];
+      var mockRosterRows = [
+        ["Name", "Email", "Role", "Duty", "Department", "Homebase", "Building", "ID", "TeacherNum", "Phone", "TEACHING_PERIODS", "SCHEDULE_BY_TERM"],
+        ["Admin, User", "admin@gocathedral.com", "Admin", "", "", "", "", "", "", "", "", ""],
+        ["Absent, One", "absent1@gocathedral.com", "Teacher", "", "Math", "", "", "", "", "", "", ""],
+        ["Absent, Two", "absent2@gocathedral.com", "Teacher", "", "Science", "", "", "", "", "", "", ""],
+        ["Teacher, FullYear", "fullyear@gocathedral.com", "Teacher", "", "Math", "", "", "", "", "", "'2", '{"3600":["4"],"3603":["2"]}'],
+        ["Teacher, PartialAbsent", "partial@gocathedral.com", "Teacher", "", "English", "", "", "", "", "", "", '{"3603":["1"]}'],
+        ["Teacher, FreeSub", "freesub@gocathedral.com", "Teacher", "", "History", "", "", "", "", "", "", '{"3603":["6"]}'],
+        ["Sub, AmOnly", "amonly@gocathedral.com", "Substitute", "", "", "", "", "", "", "", "", ""],
+        ["Sub, PmOnly", "pmonly@gocathedral.com", "Substitute", "", "", "", "", "", "", "", "", ""]
+      ];
+      var mockSubAvailRows = [
+        ["Email", "Date", "Availability"],
+        ["amonly@gocathedral.com", "2027-02-10", "AM Only"],
+        ["pmonly@gocathedral.com", "2027-02-10", "PM Only"]
+      ];
+      var mockDatesRows = [
+        ["Date", "Color"],
+        ["2027-02-10", "Green"]
+      ];
+      var mockPayPeriodsRows = [
+        ["Period", "Start", "End", "Approved"],
+        ["5", "2026-10-16", "2026-10-31", false]
+      ];
+      var mockPayrollRows = [
+        ["Pay Period", "Date Range", "Teacher Name", "Duties", "Extras", "Extra (Pay)", "Totals", "Approved By", "Approved Timestamp"]
+      ];
+
+      var makeSheetMock = function(rows) {
+        return {
+          getDataRange: function() { return { getValues: function() { return rows; } }; },
+          getLastRow: function() { return rows.length; },
+          getLastColumn: function() { return rows[0] ? rows[0].length : 0; },
+          getRange: function(r, c, numR, numC) {
+            return {
+              setValue: function(val) {
+                while (rows.length < r) rows.push([]);
+                rows[r - 1][c - 1] = val;
+              },
+              setValues: function(vals) {
+                for (var ri = 0; ri < vals.length; ri++) {
+                  while (rows.length < r + ri) rows.push([]);
+                  for (var ci = 0; ci < vals[ri].length; ci++) {
+                    rows[r + ri - 1][c + ci - 1] = vals[ri][ci];
+                  }
+                }
+              }
+            };
+          },
+          appendRow: function(row) { rows.push(row); },
+          deleteRow: function(r) { rows.splice(r - 1, 1); }
+        };
+      };
+
+      var mockSheets = {
+        "Absence Requests": makeSheetMock(mockAbsRows),
+        "Staff Roster": makeSheetMock(mockRosterRows),
+        "SubstituteAvailability": makeSheetMock(mockSubAvailRows),
+        "Dates": makeSheetMock(mockDatesRows),
+        "PayPeriods": makeSheetMock(mockPayPeriodsRows),
+        "Payroll": makeSheetMock(mockPayrollRows)
+      };
+
+      getSS = function() {
+        return {
+          getSheetByName: function(n) { return mockSheets[n] || null; }
+        };
+      };
+      getSettings = function() {
+        return {
+          "Email Mode": "Live",
+          "Redirect Email": "admin@gocathedral.com",
+          "Term ID": "3601",
+          "Semester 2 Start Date": "2027-01-05",
+          "RolePermissions": "{}"
+        };
+      };
+      enqueueEmail = function() {};
+      if (typeof clearRosterCache === "function") clearRosterCache();
+      if (typeof clearDatesCache === "function") clearDatesCache();
+      if (typeof clearSubAvailabilityCache === "function") clearSubAvailabilityCache();
+
+      // 2. Full-year (3600) conflict detected on S2 date even when 3603 periods exist
+      var fullYearErr = null;
+      try {
+        assignSubToPeriod("s2-abs-1", "4", "Teacher, FullYear", false, "admin@gocathedral.com");
+      } catch (e) {
+        fullYearErr = e.message;
+      }
+      assert(fullYearErr && fullYearErr.indexOf("AVAILABILITY_ERROR") !== -1, "Expected AVAILABILITY_ERROR for teacher with 3600 period 4 on S2 date, got: " + fullYearErr);
+
+      // 3. Partial-day absence blocks overlapping period (4), allows non-overlapping period (1)
+      var partialSameRes = assignSubToPeriod("s2-abs-1", "4", "Teacher, PartialAbsent", true, "admin@gocathedral.com");
+      assert(partialSameRes && partialSameRes.success === false && partialSameRes.error.indexOf("absence request on this date") !== -1, "Expected partial-day overlap on period 4 to fail, got: " + JSON.stringify(partialSameRes));
+
+      var partialOtherRes = assignSubToPeriod("s2-abs-2", "2", "Teacher, PartialAbsent", true, "admin@gocathedral.com");
+      assert(partialOtherRes && partialOtherRes.success === true, "Expected partial-day teacher to be assignable on non-overlapping period 2, got: " + JSON.stringify(partialOtherRes));
+
+      // 4. Double-booking check: Teacher self-signup hard error, Admin soft override
+      activeSessionEmail = "freesub@gocathedral.com";
+      var selfDoubleRes = assignSubToPeriod("s2-abs-1", "1", "Teacher, FreeSub", false, "freesub@gocathedral.com");
+      assert(selfDoubleRes && selfDoubleRes.success === false && selfDoubleRes.error.indexOf("already assigned to cover") !== -1, "Expected hard double-booking block for teacher self-signup, got: " + JSON.stringify(selfDoubleRes));
+
+      activeSessionEmail = "admin@gocathedral.com";
+      var adminDoubleErr = null;
+      try {
+        assignSubToPeriod("s2-abs-1", "1", "Teacher, FreeSub", false, "admin@gocathedral.com");
+      } catch (e) {
+        adminDoubleErr = e.message;
+      }
+      assert(adminDoubleErr && adminDoubleErr.indexOf("AVAILABILITY_ERROR") !== -1 && adminDoubleErr.indexOf("already assigned to cover") !== -1, "Expected AVAILABILITY_ERROR double-booking prompt for admin without override, got: " + adminDoubleErr);
+
+      var adminDoubleForce = assignSubToPeriod("s2-abs-1", "1", "Teacher, FreeSub", true, "admin@gocathedral.com");
+      assert(adminDoubleForce && adminDoubleForce.success === true, "Expected admin double-booking with forceOverride=true to succeed");
+
+      // 5. Advisory (10) AM/PM availability check
+      var amAdvRes = assignSubToPeriod("s2-abs-1", "10", "Sub, AmOnly", false, "admin@gocathedral.com");
+      assert(amAdvRes && amAdvRes.success === true, "Expected AM Only sub to be allowed for Advisory (period 10), got: " + JSON.stringify(amAdvRes));
+
+      var pmAdvErr = null;
+      try {
+        // Re-assign on s2-abs-1 period 10 after clearing, or first test PM Only by resetting slot
+        mockAbsRows[1][18] = "";
+        assignSubToPeriod("s2-abs-1", "10", "Sub, PmOnly", false, "admin@gocathedral.com");
+      } catch (e) {
+        pmAdvErr = e.message;
+      }
+      assert(pmAdvErr && pmAdvErr.indexOf("AVAILABILITY_ERROR") !== -1, "Expected PM Only sub to trigger AVAILABILITY_ERROR for morning Advisory (period 10), got: " + pmAdvErr);
+
+      // 6. saveSubstituteAvailability empty-email guard + LockService usage
+      activeSessionEmail = "";
+      var emptyAvailErr = null;
+      try {
+        saveSubstituteAvailability("2027-02-11", "Available", "");
+      } catch (e) {
+        emptyAvailErr = e.message;
+      }
+      assert(emptyAvailErr && emptyAvailErr.indexOf("Unauthorized") !== -1, "Expected empty email in saveSubstituteAvailability to throw Unauthorized, got: " + emptyAvailErr);
+
+      activeSessionEmail = "amonly@gocathedral.com";
+      var waitedBefore = lockCalls.waited;
+      var releasedBefore = lockCalls.released;
+      saveSubstituteAvailability("2027-02-11", "Available", "amonly@gocathedral.com");
+      assert(lockCalls.waited === waitedBefore + 1 && lockCalls.released === releasedBefore + 1, "Expected saveSubstituteAvailability to acquire and release ScriptLock");
+
+      // 7. approvePayPeriod email subject includes rangeString
+      var capturedPayEmails = [];
+      sendEmailHelper = function(to, subject, body, options) {
+        capturedPayEmails.push({ to: to, subject: subject, body: body, options: options });
+        return "SENT";
+      };
+      mockRosterRows.push(["HR, User", "hr@gocathedral.com", "HR", "", "", "", "", "", "", "", "", ""]);
+      if (typeof clearRosterCache === "function") clearRosterCache();
+
+      activeSessionEmail = "hr@gocathedral.com";
+      var sampleCsv = '"Teacher Name","Duties","Extras","Extra (Pay)","Totals"\n"Sub One","1","1","$10.00 (1 Green)","2"\n';
+      var payRes = approvePayPeriod("5", "2026-10-16 to 2026-10-31", sampleCsv, "hr@gocathedral.com");
+      assert(payRes && payRes.success === true, "Expected approvePayPeriod to succeed");
+      assert(capturedPayEmails.length === 1 && capturedPayEmails[0].subject === "Pay Period 5 (2026-10-16 to 2026-10-31) approved", "Expected Pay Period email subject to include rangeString, got: " + (capturedPayEmails[0] ? capturedPayEmails[0].subject : "none"));
+
+      // Restore mocks
+      getSS = origGetSS;
+      getSettings = origGetSettings;
+      sendEmailHelper = origSendEmailHelper;
+      enqueueEmail = origEnqueueEmail;
+      if (origLockService !== undefined) global.LockService = origLockService;
+      if (origSession !== undefined) global.Session = origSession;
+      if (origCacheService !== undefined) global.CacheService = origCacheService;
+      if (origUtilities !== undefined) global.Utilities = origUtilities;
+    });
+  });
+
   // Teardown
   if (originalGetSettings) getSettings = originalGetSettings;
   if (typeof GmailApp !== 'undefined') {

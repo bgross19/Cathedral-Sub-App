@@ -1181,7 +1181,8 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
                console.error("Failed to fetch day color: " + e.message);
              }
 
-             var p = parseInt(period);
+             var normP = parsePeriod(period);
+             var p = (typeof getPeriodSortValue === "function") ? getPeriodSortValue(normP) : parseInt(normP, 10);
              if (availStatus === "AM Only") {
                  if ((dayColor === "Green" && p > 4) || (dayColor === "Blue" && p > 2) || (dayColor === "Gold" && p > 6)) {
                      throw new Error(JSON.stringify({type: "AVAILABILITY_ERROR", message: "Sub not listed as available, proceed?"}));
@@ -1212,12 +1213,10 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
                      var parsedTermMap = JSON.parse(rawSchedByTerm);
                      if (parsedTermMap && typeof parsedTermMap === "object") {
                        foundRosterSchedule = true;
-                       var termPeriods = (targetTermForDate && parsedTermMap[targetTermForDate])
-                         ? parsedTermMap[targetTermForDate]
-                         : (fullYearTermForDate && parsedTermMap[fullYearTermForDate] ? parsedTermMap[fullYearTermForDate] : []);
-                       if (Array.isArray(termPeriods)) {
-                         teacherSchedule = termPeriods.map(function(tp) { return getScheduleJoinPeriod(tp); });
-                       }
+                       var mergedTermPeriods = (typeof mergeSchedulePeriodsForTerm === "function")
+                         ? mergeSchedulePeriodsForTerm(parsedTermMap, targetTermForDate)
+                         : null;
+                       teacherSchedule = Array.isArray(mergedTermPeriods) ? mergedTermPeriods : [];
                      }
                    } catch (e) {}
                  }
@@ -1265,35 +1264,57 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
         }
       }
 
-      // Check if the new sub is absent for a full day on the same date
+      // Check if the new sub has an overlapping absence or is already double-booked on the same date & period
       if (newSub !== "" && newSub !== "No Sub Needed") {
         let targetDateRaw = data[i][3]; // Date object or string
         let targetDateStr = (targetDateRaw instanceof Date) ? Utilities.formatDate(targetDateRaw, Session.getScriptTimeZone(), "yyyy-MM-dd") : String(targetDateRaw).trim();
         let newSubEmail = (subEmailLookup[newSub] || "").toLowerCase();
+        var requestedPeriodNorm = parsePeriod(period);
+        var newSubLower = newSub.toLowerCase();
+        var currentUserEmail = (getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined) || "").toLowerCase();
+        var doubleBookConflictMsg = null;
 
-        if (newSubEmail !== "") {
-          for (var j = 1; j < data.length; j++) {
+        for (var j = 1; j < data.length; j++) {
           if (!data[j]) continue;
-            var rowEmail = String(data[j][2] || "").toLowerCase();
-            if (rowEmail === "") continue;
+          var rowStatus = String(data[j][19] || "Active");
+          if (rowStatus === "Canceled") continue;
 
-            var rowStatus = String(data[j][19] || "Active");
-            var rowDuration = String(data[j][6] || "").trim();
+          let rowDateRaw = data[j][3];
+          var rowDateStr = (rowDateRaw instanceof Date) ? Utilities.formatDate(rowDateRaw, Session.getScriptTimeZone(), "yyyy-MM-dd") : String(rowDateRaw).trim();
+          if (rowDateStr !== targetDateStr) continue;
 
-            if (rowEmail === newSubEmail && rowStatus !== "Canceled" && rowDuration === "Full Day") {
-              let rowDateRaw = data[j][3];
-              var rowDateStr = (rowDateRaw instanceof Date) ? Utilities.formatDate(rowDateRaw, Session.getScriptTimeZone(), "yyyy-MM-dd") : String(rowDateRaw).trim();
+          var rowEmail = String(data[j][2] || "").toLowerCase().trim();
+          var rowDuration = String(data[j][6] || "").trim();
 
-              if (rowDateStr === targetDateStr) {
-                var currentUserEmail = (getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined) || "").toLowerCase();
-                if (currentUserEmail === newSubEmail) {
-                  throw new Error("Cannot sign up due to your own absence.");
-                } else {
-                  throw new Error("Cannot assign " + newSub + " as a substitute because they have an absence request on this date.");
-                }
+          // 1. Own absence check (Full Day or Partial Day matching requested period)
+          if (newSubEmail !== "" && rowEmail === newSubEmail) {
+            var rowPeriodsNorm = normalizePeriodsListValue(data[j][4]).split(",").map(function(rp) { return parsePeriod(rp); });
+            if (rowDuration === "Full Day" || rowPeriodsNorm.indexOf(requestedPeriodNorm) !== -1) {
+              if (currentUserEmail === newSubEmail) {
+                throw new Error("Cannot sign up due to your own absence.");
+              } else {
+                throw new Error("Cannot assign " + newSub + " as a substitute because they have an absence request on this date.");
               }
             }
           }
+
+          // 2. Double-booking check (already assigned to cover another teacher on the same date & period)
+          if (j !== i) {
+            var existingSubOther = String(data[j][subColumnIndex - 1] || "").replace(/\s+-\s+.*$/, "").trim().toLowerCase();
+            if (existingSubOther && existingSubOther === newSubLower) {
+              var otherTeacherName = (rowEmail && nameLookup[rowEmail]) ? nameLookup[rowEmail] : (data[j][2] || "another teacher");
+              var periodLabel = (typeof formatPeriodLabelDisplay === "function") ? formatPeriodLabelDisplay(period) : ("Period " + period);
+              if (!canManageAllSubs) {
+                throw new Error("You are already assigned to cover " + otherTeacherName + " during " + periodLabel + " on " + targetDateStr + ".");
+              } else if (!forceOverride && !doubleBookConflictMsg) {
+                doubleBookConflictMsg = newSub + " is already assigned to cover " + otherTeacherName + " during " + periodLabel + " on " + targetDateStr + ". Proceed anyway?";
+              }
+            }
+          }
+        }
+
+        if (doubleBookConflictMsg) {
+          throw new Error(JSON.stringify({type: "AVAILABILITY_ERROR", message: doubleBookConflictMsg}));
         }
       }
 

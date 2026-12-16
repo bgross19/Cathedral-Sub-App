@@ -324,6 +324,39 @@
           return '';
       }
 
+      function mergeClientSchedulePeriodsForTerm(byTermMap, targetTermId) {
+          if (!byTermMap || typeof byTermMap !== 'object') return null;
+          const cleanTarget = String(targetTermId || '').trim();
+          const termNum = parseInt(cleanTarget, 10);
+          const fullYearTerm = (!isNaN(termNum) && termNum >= 100)
+              ? String(Math.floor(termNum / 100) * 100)
+              : '';
+          const hasTarget = Boolean(cleanTarget && Array.isArray(byTermMap[cleanTarget]));
+          const hasFullYear = Boolean(fullYearTerm && fullYearTerm !== cleanTarget && Array.isArray(byTermMap[fullYearTerm]));
+          if (!hasTarget && !hasFullYear) return null;
+          const merged = [];
+          const seen = new Set();
+          const addList = (list) => {
+              if (!Array.isArray(list)) return;
+              list.forEach(item => {
+                  const p = String(item === undefined || item === null ? '' : item).trim();
+                  if (p && !seen.has(p)) {
+                      seen.add(p);
+                      merged.push(p);
+                  }
+              });
+          };
+          if (hasTarget) addList(byTermMap[cleanTarget]);
+          if (hasFullYear) addList(byTermMap[fullYearTerm]);
+          merged.sort((a, b) => {
+              const nA = parseInt(a, 10);
+              const nB = parseInt(b, 10);
+              if (!isNaN(nA) && !isNaN(nB)) return nA - nB;
+              return a.localeCompare(b);
+          });
+          return merged;
+      }
+
       // Return the schedule to use for pre-selection (date-aware across Semester 1 / Semester 2)
       function getActiveTeacherSchedule(dateStr) {
           const targetTerm = dateStr ? resolveClientTermIdForDate(dateStr) : "";
@@ -335,8 +368,9 @@
                   if (selectedName) {
                       const teacher = staffList.find(s => s.name.toLowerCase() === selectedName);
                       if (teacher) {
-                          if (targetTerm && teacher.teacherScheduleByTerm && Array.isArray(teacher.teacherScheduleByTerm[targetTerm])) {
-                              return teacher.teacherScheduleByTerm[targetTerm];
+                          if (targetTerm && teacher.teacherScheduleByTerm) {
+                              const mergedTeacher = mergeClientSchedulePeriodsForTerm(teacher.teacherScheduleByTerm, targetTerm);
+                              if (mergedTeacher !== null) return mergedTeacher;
                           }
                           if (teacher.teacherSchedule) {
                               return teacher.teacherSchedule;
@@ -348,8 +382,9 @@
                   }
               }
           }
-          if (targetTerm && userTeacherScheduleByTerm && Array.isArray(userTeacherScheduleByTerm[targetTerm])) {
-              return userTeacherScheduleByTerm[targetTerm];
+          if (targetTerm && userTeacherScheduleByTerm) {
+              const mergedSelf = mergeClientSchedulePeriodsForTerm(userTeacherScheduleByTerm, targetTerm);
+              if (mergedSelf !== null) return mergedSelf;
           }
           return userTeacherSchedule;
       }

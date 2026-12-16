@@ -39,6 +39,7 @@ function setupDatabase() {
       ["Urgency Cutoff Time", "15"],
       ["Unfilled Coverage Reminder Lead Time (Minutes)", "15"],
       ["Term ID", "3601"],
+      ["Semester 2 Start Date", ""],
       ["Green Day Pay Rate", "10"],
       ["Blue/Gold Day Pay Rate", "20"],
       ["Special Pay Rates", "[]"],
