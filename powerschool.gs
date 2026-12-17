@@ -2,7 +2,7 @@
  * Authenticates with PowerSchool and retrieves a valid OAuth Bearer Token.
  * Caches the token to optimize app performance.
  */
-function getPowerSchoolToken() {
+function getPowerSchoolToken_() {
   const cache = CacheService.getScriptCache();
   const cachedToken = cache.get("ps_access_token");
 
@@ -10,10 +10,11 @@ function getPowerSchoolToken() {
     return cachedToken;
   }
 
-  const settings = typeof getSettings === "function" ? getSettings() : {};
-  const rawClientId = settings['PS_CLIENT_ID'];
-  const rawClientSecret = settings['PS_CLIENT_SECRET'];
-  const rawUrl = settings['PS_URL'];
+  const settings = typeof getSettings_ === "function" ? getSettings_() : {};
+  const psConfig = typeof getPowerSchoolConfig_ === "function" ? getPowerSchoolConfig_(settings) : settings;
+  const rawClientId = psConfig['PS_CLIENT_ID'];
+  const rawClientSecret = psConfig['PS_CLIENT_SECRET'];
+  const rawUrl = psConfig['PS_URL'];
 
   const CLIENT_ID = rawClientId ? rawClientId.trim() : null;
   const CLIENT_SECRET = rawClientSecret ? rawClientSecret.trim() : null;
@@ -62,7 +63,7 @@ let global_master_schedule_cache = null;
 /**
  * Internal helper to fetch raw records from `com.cathedral.subapp.masterschedule` for a target term.
  */
-function _fetchMasterScheduleRecordsForTerm(POWERSCHOOL_URL, token, targetTerm) {
+function fetchMasterScheduleRecordsForTerm_(POWERSCHOOL_URL, token, targetTerm) {
   const endpoint = "/ws/schema/query/com.cathedral.subapp.masterschedule?pagesize=0";
   const options = {
     method: "POST",
@@ -95,15 +96,16 @@ function _fetchMasterScheduleRecordsForTerm(POWERSCHOOL_URL, token, targetTerm) 
  * Fetches the Master Schedule from PowerSchool API across Semester 1 & Semester 2
  * and formats it into a 2D array with each row's TERM preserved.
  */
-function fetchMasterScheduleFromAPI() {
-  const token = getPowerSchoolToken();
+function fetchMasterScheduleFromAPI_() {
+  const token = getPowerSchoolToken_();
   if (!token) {
     Logger.log("Failed to get PowerSchool token in fetchMasterScheduleFromAPI.");
     return [];
   }
 
-  const settings = typeof getSettings === "function" ? getSettings() : {};
-  const rawUrl = settings['PS_URL'];
+  const settings = typeof getSettings_ === "function" ? getSettings_() : {};
+  const psConfig = typeof getPowerSchoolConfig_ === "function" ? getPowerSchoolConfig_(settings) : settings;
+  const rawUrl = psConfig['PS_URL'];
   const POWERSCHOOL_URL = rawUrl ? rawUrl.trim().replace(/\/$/, '') : null;
   if (!POWERSCHOOL_URL) {
     Logger.log("Missing PS_URL property.");
@@ -112,7 +114,7 @@ function fetchMasterScheduleFromAPI() {
 
   // Primary configured Term ID from Settings (e.g. "3601")
   const termId = String(settings["Term ID"] || "3601").trim();
-  const primaryRecords = _fetchMasterScheduleRecordsForTerm(POWERSCHOOL_URL, token, termId);
+  const primaryRecords = fetchMasterScheduleRecordsForTerm_(POWERSCHOOL_URL, token, termId);
   if (!primaryRecords) {
     return [];
   }
@@ -162,7 +164,7 @@ function fetchMasterScheduleFromAPI() {
       const sem2 = String(yearPrefix * 100 + 3);
       const siblingTerms = [sem1, sem2].filter(t => t !== termId);
       siblingTerms.forEach(sibTerm => {
-        const sibRecords = _fetchMasterScheduleRecordsForTerm(POWERSCHOOL_URL, token, sibTerm);
+        const sibRecords = fetchMasterScheduleRecordsForTerm_(POWERSCHOOL_URL, token, sibTerm);
         if (sibRecords && sibRecords.length > 0) {
           appendRecords(sibRecords, sibTerm);
         }
@@ -176,7 +178,7 @@ function fetchMasterScheduleFromAPI() {
 const MASTER_SCHEDULE_CACHE_CHUNK_SIZE = 90000;
 const MASTER_SCHEDULE_CACHE_MAX_CHUNKS = 10;
 
-function _readMasterScheduleFromScriptCache(cache) {
+function readMasterScheduleFromScriptCache_(cache) {
   if (!cache || typeof cache.get !== "function") return null;
   try {
     const chunkCountStr = cache.get("master_schedule_chunks");
@@ -202,7 +204,7 @@ function _readMasterScheduleFromScriptCache(cache) {
   return null;
 }
 
-function _writeMasterScheduleToScriptCache(cache, data) {
+function writeMasterScheduleToScriptCache_(cache, data) {
   if (!cache || typeof cache.put !== "function" || !data) return;
   try {
     const compact = [];
@@ -234,7 +236,7 @@ function _writeMasterScheduleToScriptCache(cache, data) {
   }
 }
 
-function _clearMasterScheduleFromScriptCache(cache) {
+function clearMasterScheduleFromScriptCache_(cache) {
   if (!cache || typeof cache.remove !== "function") return;
   try {
     cache.remove("master_schedule_data");
@@ -252,13 +254,13 @@ function _clearMasterScheduleFromScriptCache(cache) {
  * or falling back to the "Master Schedule Cache" sheet.
  * Uses a global variable to avoid repeated sheet reads in the same execution context.
  */
-function getMasterScheduleData() {
+function getMasterScheduleData_() {
   if (global_master_schedule_cache) {
     return global_master_schedule_cache;
   }
 
   const cache = CacheService.getScriptCache();
-  const cachedData = _readMasterScheduleFromScriptCache(cache);
+  const cachedData = readMasterScheduleFromScriptCache_(cache);
   if (cachedData) {
     global_master_schedule_cache = cachedData;
     return global_master_schedule_cache;
@@ -269,7 +271,7 @@ function getMasterScheduleData() {
     const sheet = ss.getSheetByName("Master Schedule Cache");
     if (!sheet) {
       Logger.log("Master Schedule Cache sheet not found. Attempting to fetch from API as fallback.");
-      const data = fetchMasterScheduleFromAPI();
+      const data = fetchMasterScheduleFromAPI_();
       global_master_schedule_cache = data;
       return data;
     }
@@ -277,12 +279,12 @@ function getMasterScheduleData() {
     const data = sheet.getDataRange().getValues();
     if (data && data.length > 1) {
       global_master_schedule_cache = data;
-      _writeMasterScheduleToScriptCache(cache, data);
+      writeMasterScheduleToScriptCache_(cache, data);
       return data;
     }
 
     Logger.log("Master Schedule Cache sheet is empty. Attempting to fetch from API as fallback.");
-    const fallbackData = fetchMasterScheduleFromAPI();
+    const fallbackData = fetchMasterScheduleFromAPI_();
     if (fallbackData && fallbackData.length > 1) {
       global_master_schedule_cache = fallbackData;
     }
@@ -301,10 +303,10 @@ function getMasterScheduleData() {
 function warmMasterScheduleCache() {
   // Clear the global in-memory variable
   global_master_schedule_cache = null;
-  _clearMasterScheduleFromScriptCache(CacheService.getScriptCache());
+  clearMasterScheduleFromScriptCache_(CacheService.getScriptCache());
 
   // Fetch from API
-  const scheduleData = fetchMasterScheduleFromAPI();
+  const scheduleData = fetchMasterScheduleFromAPI_();
 
   if (scheduleData && scheduleData.length > 0) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -317,13 +319,13 @@ function warmMasterScheduleCache() {
     sheet.clearContents();
     sheet.getRange(1, 1, scheduleData.length, scheduleData[0].length).setValues(scheduleData);
     global_master_schedule_cache = scheduleData;
-    _writeMasterScheduleToScriptCache(CacheService.getScriptCache(), scheduleData);
+    writeMasterScheduleToScriptCache_(CacheService.getScriptCache(), scheduleData);
 
     Logger.log("Master Schedule Cache sheet updated successfully with " + scheduleData.length + " rows.");
 
     // Sync to Staff Roster
     try {
-      syncMasterScheduleToStaffRoster(scheduleData, ss);
+      syncMasterScheduleToStaffRoster_(scheduleData, ss);
     } catch (e) {
       Logger.log("Error syncing master schedule to staff roster: " + e.toString());
     }
@@ -337,8 +339,8 @@ function warmMasterScheduleCache() {
 
     // Prune past/Not Available rows from SubstituteAvailability
     try {
-      if (typeof pruneSubstituteAvailabilitySheet === "function") {
-        pruneSubstituteAvailabilitySheet(ss);
+      if (typeof pruneSubstituteAvailabilitySheet_ === "function") {
+        pruneSubstituteAvailabilitySheet_(ss);
       }
     } catch (e) {
       Logger.log("Error pruning SubstituteAvailability during cache warm: " + e.toString());
@@ -404,10 +406,10 @@ function resolveBellScheduleColorFromPSRecord(r) {
  *
  * @return {{success: boolean, updates: Array<{date: string, color: string}>, rawCount?: number, termId?: string, error?: string}}
  */
-function fetchBellScheduleFromAPI() {
+function fetchBellScheduleFromAPI_() {
   let token;
   try {
-    token = getPowerSchoolToken();
+    token = getPowerSchoolToken_();
   } catch (err) {
     return { success: false, error: err.message, updates: [] };
   }
@@ -415,8 +417,9 @@ function fetchBellScheduleFromAPI() {
     return { success: false, error: "Failed to authenticate with PowerSchool API.", updates: [] };
   }
 
-  const settings = typeof getSettings === "function" ? getSettings() : {};
-  const rawUrl = settings['PS_URL'];
+  const settings = typeof getSettings_ === "function" ? getSettings_() : {};
+  const psConfig = typeof getPowerSchoolConfig_ === "function" ? getPowerSchoolConfig_(settings) : settings;
+  const rawUrl = psConfig['PS_URL'];
   const POWERSCHOOL_URL = rawUrl ? rawUrl.trim().replace(/\/$/, '') : null;
   if (!POWERSCHOOL_URL) {
     return { success: false, error: "Missing PS_URL in Settings.", updates: [] };
@@ -509,17 +512,18 @@ function formatPSMinutesOrSecondsToHHMM(rawVal) {
  * Fetches exact period start/end times per Bell Schedule from PowerSchool
  * (`com.cathedral.subapp.bellscheduletimes`).
  */
-function fetchBellScheduleTimesFromAPI() {
+function fetchBellScheduleTimesFromAPI_() {
   let token;
   try {
-    token = getPowerSchoolToken();
+    token = getPowerSchoolToken_();
   } catch (err) {
     return { success: false, error: err.message };
   }
   if (!token) return { success: false, error: "Missing PowerSchool token." };
 
-  const settings = typeof getSettings === "function" ? getSettings() : {};
-  const rawUrl = settings['PS_URL'];
+  const settings = typeof getSettings_ === "function" ? getSettings_() : {};
+  const psConfig = typeof getPowerSchoolConfig_ === "function" ? getPowerSchoolConfig_(settings) : settings;
+  const rawUrl = psConfig['PS_URL'];
   const POWERSCHOOL_URL = rawUrl ? rawUrl.trim().replace(/\/$/, '') : null;
   if (!POWERSCHOOL_URL) return { success: false, error: "Missing PS_URL." };
 
@@ -590,12 +594,12 @@ function fetchBellScheduleTimesFromAPI() {
 function syncBellScheduleFromPowerSchool(replaceAll, clientEmail) {
   try {
     if (clientEmail !== undefined) {
-      const ss = getSS();
-      const user = getUserData(ss, clientEmail);
+      const ss = getSS_();
+      const user = getUserData_(ss, clientEmail);
       assertPermission(user, "Settings");
     }
 
-    const apiRes = fetchBellScheduleFromAPI();
+    const apiRes = fetchBellScheduleFromAPI_();
     if (!apiRes.success) {
       return { success: false, error: apiRes.error || "Failed to fetch bell schedule from PowerSchool." };
     }
@@ -614,7 +618,7 @@ function syncBellScheduleFromPowerSchool(replaceAll, clientEmail) {
 
     // Opportunistically sync exact period bell times if `com.cathedral.subapp.bellscheduletimes` is available
     try {
-      const timesRes = fetchBellScheduleTimesFromAPI();
+      const timesRes = fetchBellScheduleTimesFromAPI_();
       if (timesRes && timesRes.success && timesRes.periodBellTimes && typeof updateSettings === "function") {
         const settingsPatch = {
           "Period Bell Times": JSON.stringify(timesRes.periodBellTimes)
@@ -628,8 +632,8 @@ function syncBellScheduleFromPowerSchool(replaceAll, clientEmail) {
       Logger.log("Optional bell schedule period times sync skipped: " + timesErr.toString());
     }
 
-    if (typeof logAuditAction === "function") {
-      logAuditAction(
+    if (typeof logAuditAction_ === "function") {
+      logAuditAction_(
         "BELL_SCHEDULE_PS_SYNC",
         "Dates",
         (replaceAll ? "Replaced" : "Merged") + " " + upsertRes.updated + " dates from PowerSchool (Term " + apiRes.termId + ").",
@@ -657,7 +661,7 @@ function syncBellScheduleFromPowerSchool(replaceAll, clientEmail) {
  * Automatically updates teaching periods whenever the Master Schedule refreshes (e.g. overnight or across semesters)
  * and adds any missing teachers with default role "Teacher" and blank duty.
  */
-function syncMasterScheduleToStaffRoster(scheduleData, ss) {
+function syncMasterScheduleToStaffRoster_(scheduleData, ss) {
   if (!scheduleData || scheduleData.length <= 1) return;
 
   const rosterSheet = ss.getSheetByName("Staff Roster");
@@ -666,7 +670,7 @@ function syncMasterScheduleToStaffRoster(scheduleData, ss) {
   const rosterData = rosterSheet.getDataRange().getValues();
   const existingEmails = {};
 
-  const settings = (typeof getSettings === "function") ? getSettings(ss) : {};
+  const settings = (typeof getSettings_ === "function") ? getSettings_(ss) : {};
   const activeTermId = String(settings["Term ID"] || "3601").trim();
 
   const sortPeriods = function(arr) {
@@ -814,8 +818,8 @@ function syncMasterScheduleToStaffRoster(scheduleData, ss) {
     Logger.log("Successfully synced " + addedCount + " new teachers to Staff Roster.");
 
     try {
-      if (typeof logAuditAction === 'function') {
-        logAuditAction("STAFF_ADDED_SYNC", "Multiple (" + addedCount + ")", "Synced new teachers from Master Schedule: " + addedNames.join(", "));
+      if (typeof logAuditAction_ === 'function') {
+        logAuditAction_("STAFF_ADDED_SYNC", "Multiple (" + addedCount + ")", "Synced new teachers from Master Schedule: " + addedNames.join(", "));
       }
     } catch (e) {
       Logger.log("Failed to log audit action for staff sync: " + e.message);
@@ -824,8 +828,8 @@ function syncMasterScheduleToStaffRoster(scheduleData, ss) {
 
   // Always invalidate roster cache after syncing schedules or new teachers
   try {
-    if (typeof clearRosterCache === 'function') {
-      clearRosterCache();
+    if (typeof clearRosterCache_ === 'function') {
+      clearRosterCache_();
     }
   } catch (e) {
     /* ignored */

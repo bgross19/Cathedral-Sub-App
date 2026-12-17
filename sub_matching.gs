@@ -4,7 +4,7 @@
 
 var _globalSubAvailCache = null;
 
-function clearSubAvailabilityCache() {
+function clearSubAvailabilityCache_() {
   _globalSubAvailCache = null;
   try {
     var cache = CacheService.getScriptCache();
@@ -14,8 +14,8 @@ function clearSubAvailabilityCache() {
   } catch (e) {}
 }
 
-function getSubstituteAvailability(email) {
-  var allMap = getAllSubstituteAvailability();
+function getSubstituteAvailability_(email) {
+  var allMap = getAllSubstituteAvailability_();
   var targetEmail = String(email || "").toLowerCase().trim();
   return allMap[targetEmail] || {};
 }
@@ -33,7 +33,7 @@ function saveSubstituteAvailability(dateStr, status, clientEmail) {
   if (lock) lock.waitLock(30000);
 
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var subAvailSheet = ss.getSheetByName("SubstituteAvailability");
 
     if (!subAvailSheet) {
@@ -69,13 +69,13 @@ function saveSubstituteAvailability(dateStr, status, clientEmail) {
     } else {
       subAvailSheet.appendRow([targetEmail, dateStr, normStatus]);
     }
-    clearSubAvailabilityCache();
+    clearSubAvailabilityCache_();
   } finally {
     if (lock) lock.releaseLock();
   }
 }
 
-function getAllSubstituteAvailability() {
+function getAllSubstituteAvailability_() {
   if (_globalSubAvailCache) return _globalSubAvailCache;
 
   var cache = (typeof CacheService !== "undefined" && CacheService.getScriptCache) ? CacheService.getScriptCache() : null;
@@ -89,7 +89,7 @@ function getAllSubstituteAvailability() {
     }
   }
 
-  var ss = getSS();
+  var ss = getSS_();
   var subAvailSheet = ss.getSheetByName("SubstituteAvailability");
   if (!subAvailSheet) return {};
 
@@ -131,9 +131,9 @@ function _formatDateToYYYYMMDD(dateObj) {
   if (dd.length < 2) dd = '0' + dd;
   return yyyy + '-' + mm + '-' + dd;
 }
-function getSubstituteEmailByName(subName) {
-  var ss = getSS();
-  var rosterData = getRosterDataCached(ss);
+function getSubstituteEmailByName_(subName) {
+  var ss = getSS_();
+  var rosterData = getRosterDataCached_(ss);
   if (!rosterData) return null;
 
   for (var i = 1; i < rosterData.length; i++) {
@@ -146,22 +146,22 @@ function getSubstituteEmailByName(subName) {
 }
 
 function getSubstituteAvailabilityForAdmin(subName, clientEmail) {
-  var user = getUserData(null, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+  var user = getUserData_(null, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
   assertPermission(user, "Add Request on Behalf");
 
-  var targetEmail = getSubstituteEmailByName(subName);
+  var targetEmail = getSubstituteEmailByName_(subName);
   if (!targetEmail) {
     throw new Error("Could not find substitute email for name: " + subName);
   }
 
-  return getSubstituteAvailability(targetEmail);
+  return getSubstituteAvailability_(targetEmail);
 }
 
 function saveSubstituteAvailabilityAdmin(subName, dateStr, status, clientEmail) {
-  var user = getUserData(null, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+  var user = getUserData_(null, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
   assertPermission(user, "Add Request on Behalf");
 
-  var targetEmail = getSubstituteEmailByName(subName);
+  var targetEmail = getSubstituteEmailByName_(subName);
   if (!targetEmail) {
     throw new Error("Could not find substitute email for name: " + subName);
   }
@@ -172,7 +172,7 @@ function saveSubstituteAvailabilityAdmin(subName, dateStr, status, clientEmail) 
   if (lock) lock.waitLock(30000);
 
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var subAvailSheet = ss.getSheetByName("SubstituteAvailability");
 
     if (!subAvailSheet) {
@@ -208,7 +208,7 @@ function saveSubstituteAvailabilityAdmin(subName, dateStr, status, clientEmail) 
     } else {
       subAvailSheet.appendRow([targetEmail, dateStr, normStatus]);
     }
-    clearSubAvailabilityCache();
+    clearSubAvailabilityCache_();
   } finally {
     if (lock) lock.releaseLock();
   }
@@ -217,8 +217,8 @@ function saveSubstituteAvailabilityAdmin(subName, dateStr, status, clientEmail) 
 /**
  * Prunes "Not Available" rows and past dates older than 7 days from SubstituteAvailability.
  */
-function pruneSubstituteAvailabilitySheet(ss) {
-  var sheetSS = ss || getSS();
+function pruneSubstituteAvailabilitySheet_(ss) {
+  var sheetSS = ss || getSS_();
   var subAvailSheet = sheetSS.getSheetByName("SubstituteAvailability");
   if (!subAvailSheet) return 0;
 
@@ -248,17 +248,17 @@ function pruneSubstituteAvailabilitySheet(ss) {
   }
 
   if (rowsToDelete.length > 0) {
-    clearSubAvailabilityCache();
+    clearSubAvailabilityCache_();
   }
   return rowsToDelete.length;
 }
 
 function getSuggestedSubs(dateStr, clientEmail) {
-  var ss = getSS();
+  var ss = getSS_();
   var email = getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined);
-  var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+  var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
   var roleLower = user && user.role ? String(user.role).toLowerCase().trim() : "";
-  var settings = getSettings(ss);
+  var settings = getSettings_(ss);
   var rolePermissionsStr = settings["RolePermissions"] || "{}";
   var isAuthorized = user && (
     roleLower === 'admin' ||
@@ -272,10 +272,10 @@ function getSuggestedSubs(dateStr, clientEmail) {
   }
 
   // 1. Get all requests for the date
-  var requests = fetchAbsenceRequestsForDate(ss, dateStr);
+  var requests = fetchAbsenceRequestsForDate_(ss, dateStr);
 
   // 2. Get Roster Data
-  var rosterData = getRosterDataCached(ss);
+  var rosterData = getRosterDataCached_(ss);
   if (!rosterData || rosterData.length === 0) return { success: false, error: "Staff Roster sheet not found." };
 
   // 3. Build a map of teachers by email for quick lookup
@@ -455,9 +455,9 @@ function getSuggestedSubs(dateStr, clientEmail) {
   return { success: true, suggestions: requests };
 }
 
-function fetchAbsenceRequestsForDate(ss, dateStr) {
-  var v2Compat = (typeof readV2AbsenceDataCompat === "function") ? readV2AbsenceDataCompat(ss) : null;
-  var reqSheet = !v2Compat ? getSheetOrThrow(ss, "Absence Requests") : null;
+function fetchAbsenceRequestsForDate_(ss, dateStr) {
+  var v2Compat = (typeof readV2AbsenceDataCompat_ === "function") ? readV2AbsenceDataCompat_(ss) : null;
+  var reqSheet = !v2Compat ? getSheetOrThrow_(ss, "Absence Requests") : null;
   if (!v2Compat && !reqSheet) return [];
 
   var data = v2Compat ? v2Compat.absenceData : reqSheet.getDataRange().getValues();
@@ -468,7 +468,7 @@ function fetchAbsenceRequestsForDate(ss, dateStr) {
      colMap[String(headers[i]).toLowerCase().trim()] = i;
   }
 
-  var rosterData = getRosterDataCached(ss);
+  var rosterData = getRosterDataCached_(ss);
   var nameLookup = buildNameLookup(rosterData || []);
 
   var idxId = colMap['id'] !== undefined ? colMap['id'] : 0;
@@ -539,13 +539,13 @@ function batchAssignSubs(assignments, clientEmail) {
   try {
     lock.waitLock(30000);
     lockHeld = true;
-    var ss = getSS();
+    var ss = getSS_();
     var email = getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined);
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
 
     // Ensure permission using role and configured RolePermissions
     var roleLower = user && user.role ? String(user.role).toLowerCase().trim() : "";
-    var settings = getSettings(ss);
+    var settings = getSettings_(ss);
     var rolePermissionsStr = settings["RolePermissions"] || "{}";
     var isAuthorized = user && (
       roleLower === 'admin' ||
@@ -558,11 +558,11 @@ function batchAssignSubs(assignments, clientEmail) {
     }
 
     var useV2Store = typeof hasV2AbsenceSheets === "function" && hasV2AbsenceSheets(ss);
-    var reqSheet = useV2Store ? null : getSheetOrThrow(ss, "Absence Requests");
+    var reqSheet = useV2Store ? null : getSheetOrThrow_(ss, "Absence Requests");
     if (!useV2Store && !reqSheet) return { success: false, error: "Absence Requests sheet not found." };
-    var data = useV2Store ? readAbsenceDataFromStore(ss) : reqSheet.getDataRange().getValues();
+    var data = useV2Store ? readAbsenceDataFromStore_(ss) : reqSheet.getDataRange().getValues();
 
-    var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
+    var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
     if (!rosterSheet) return { success: false, error: "Staff Roster sheet not found." };
     var rosterData = rosterSheet.getDataRange().getValues();
 
@@ -693,7 +693,7 @@ function batchAssignSubs(assignments, clientEmail) {
     if (hasChanges && data.length > 0) {
         if (useV2Store) {
             if (modifiedRows.length > 0) {
-                syncV2SheetsForAbsenceRows(ss, modifiedRows, null, rosterData, null, settings);
+                syncV2SheetsForAbsenceRows_(ss, modifiedRows, null, rosterData, null, settings);
             }
         } else {
             reqSheet.getRange(1, 1, data.length, data[0].length).setValues(data);
@@ -705,13 +705,13 @@ function batchAssignSubs(assignments, clientEmail) {
     }
 
     // Log audit
-    logAuditAction("Batch Assign", "Multiple", "Assigned " + successCount + " subs", clientEmail);
+    logAuditAction_("Batch Assign", "Multiple", "Assigned " + successCount + " subs", clientEmail);
 
     // Send notifications
     for (i = 0; i < notifications.length; i++) {
         var n = notifications[i];
         try {
-           sendSubNotification(n.subEmail, n.type || "Assigned", n.details);
+           sendSubNotification_(n.subEmail, n.type || "Assigned", n.details);
         } catch (e) {
            console.error("Failed to send notification to " + n.subEmail, e);
         }

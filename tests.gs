@@ -119,14 +119,14 @@ var assert = TestRunner.assert;
  *     room   -- Grouping by Room Number as well
  * ORDER BY LASTFIRST
  */
-function testPowerSchoolMasterScheduleFetch() {
-  const token = getPowerSchoolToken();
+function testPowerSchoolMasterScheduleFetch_() {
+  const token = getPowerSchoolToken_();
   if (!token) {
     Logger.log("Failed to get PowerSchool token.");
     return;
   }
 
-  const settings = typeof getSettings === "function" ? getSettings() : {};
+  const settings = typeof getSettings_ === "function" ? getSettings_() : {};
   const rawUrl = settings['PS_URL'];
   const POWERSCHOOL_URL = rawUrl ? rawUrl.trim().replace(/\/$/, '') : null;
 
@@ -222,7 +222,7 @@ function runTests() {
   TestRunner.resetCounts();
 
   // Mocks Setup
-  var originalGetSettings = typeof getSettings !== 'undefined' ? getSettings : null;
+  var originalGetSettings = typeof getSettings_ !== 'undefined' ? getSettings_ : null;
   var originalGmailAppSendEmail;
   if (typeof GmailApp !== 'undefined' && GmailApp.sendEmail) {
     originalGmailAppSendEmail = GmailApp.sendEmail;
@@ -252,11 +252,11 @@ function runTests() {
   describe("Email Helper Tests", function() {
     it("sendEmailHelper - Live mode", function() {
       resetMocks();
-      getSettings = function() {
+      getSettings_ = function() {
         return { "Email Mode": "Live", "Redirect Email": "bgross@example.com" };
       };
 
-      sendEmailHelper("test@example.com", "Test Subject", "Test Body", { cc: "cc@example.com" });
+      sendEmailHelper_("test@example.com", "Test Subject", "Test Body", { cc: "cc@example.com" });
 
       assert(mockSendEmailCalls.length === 1, "Expected sendEmail to be called once");
       var call = mockSendEmailCalls[0];
@@ -268,11 +268,11 @@ function runTests() {
 
     it("sendEmailHelper - Off mode", function() {
       resetMocks();
-      getSettings = function() {
+      getSettings_ = function() {
         return { "Email Mode": "Off", "Redirect Email": "bgross@example.com" };
       };
 
-      sendEmailHelper("test@example.com", "Test Subject", "Test Body", { cc: "cc@example.com" });
+      sendEmailHelper_("test@example.com", "Test Subject", "Test Body", { cc: "cc@example.com" });
 
       assert(mockSendEmailCalls.length === 0, "Expected sendEmail to NOT be called");
       var hasSuppressionLog = mockLogs.some(function(log) { return log.indexOf("Email sending is turned Off") !== -1; });
@@ -281,11 +281,11 @@ function runTests() {
 
     it("sendEmailHelper - Redirect mode without options", function() {
       resetMocks();
-      getSettings = function() {
+      getSettings_ = function() {
         return { "Email Mode": "Redirect", "Redirect Email": "redirect@example.com" };
       };
 
-      sendEmailHelper("test@example.com", "Test Subject", "Test Body");
+      sendEmailHelper_("test@example.com", "Test Subject", "Test Body");
 
       assert(mockSendEmailCalls.length === 1, "Expected sendEmail to be called once");
       var call = mockSendEmailCalls[0];
@@ -298,12 +298,12 @@ function runTests() {
 
     it("sendEmailHelper - Redirect mode with options (CC and BCC)", function() {
       resetMocks();
-      getSettings = function() {
+      getSettings_ = function() {
         return { "Email Mode": "Redirect", "Redirect Email": "redirect@example.com" };
       };
 
       var options = { cc: "cc@example.com", bcc: "bcc@example.com", htmlBody: "<p>Test</p>" };
-      sendEmailHelper("test@example.com", "Test Subject", "Test Body", options);
+      sendEmailHelper_("test@example.com", "Test Subject", "Test Body", options);
 
       assert(mockSendEmailCalls.length === 1, "Expected sendEmail to be called once");
       var call = mockSendEmailCalls[0];
@@ -335,14 +335,14 @@ function runTests() {
         };
       }
 
-      getSettings = function() {
+      getSettings_ = function() {
         return { "Redirect Email": "admin@example.com" };
       };
 
       var error = new Error("Test error message");
       error.stack = "Test stack trace";
 
-      notifyAdminOfError("TestFunction", error);
+      notifyAdminOfError_("TestFunction", error);
 
       assert(mockSendEmailCalls.length === 1, "Expected sendEmail to be called once");
       var call = mockSendEmailCalls[0];
@@ -364,13 +364,13 @@ function runTests() {
     it("should not send email if admin email is missing", function() {
       resetMocks();
 
-      getSettings = function() {
+      getSettings_ = function() {
         return { "Redirect Email": "" };
       };
 
       var error = new Error("Test error message");
 
-      notifyAdminOfError("TestFunction", error);
+      notifyAdminOfError_("TestFunction", error);
 
       assert(mockSendEmailCalls.length === 0, "Expected no email to be sent");
     });
@@ -522,12 +522,12 @@ function runTests() {
         ["Sub Candidate", "sub1@gocathedral.com", "Teacher", "1, 3, Advisory", "Math", "K202", "Kelly Hall"]
       ];
 
-      var origGetSS = getSS;
+      var origGetSS = getSS_;
       var origLockService = typeof LockService !== 'undefined' ? LockService : undefined;
       var origUtilities = typeof Utilities !== 'undefined' ? Utilities : undefined;
       var origSession = typeof Session !== 'undefined' ? Session : undefined;
       var origCacheService = typeof CacheService !== 'undefined' ? CacheService : undefined;
-      var origEnqueueEmail = enqueueEmail;
+      var origEnqueueEmail = enqueueEmail_;
 
       _globalRosterCache = null;
       _globalSettingsCache = { "RolePermissions": "{}" };
@@ -549,9 +549,9 @@ function runTests() {
           return { get: function() { return null; }, put: function() {}, remove: function() {} };
         }
       };
-      enqueueEmail = function() {};
+      enqueueEmail_ = function() {};
 
-      getSS = function() {
+      getSS_ = function() {
         return {
           getSheetByName: function(name) {
             if (name === "Absence Requests") {
@@ -578,7 +578,7 @@ function runTests() {
         };
       };
 
-      var fetched = fetchAbsenceRequestsForDate(getSS(), "2026-10-28");
+      var fetched = fetchAbsenceRequestsForDate_(getSS_(), "2026-10-28");
       assert(fetched.length === 3, "Expected 3 open period requests (1, 3, and 10/Advisory)");
       assert(fetched[0].email === "teacher1@gocathedral.com", "Expected email from Col C");
       assert(fetched[0].teacherName === "Teacher One", "Expected teacherName resolved from Staff Roster");
@@ -601,8 +601,8 @@ function runTests() {
       assert(absenceSheetData[1][19] === "Active", "Status (index 19) MUST remain 'Active'");
 
       // Restore globals
-      getSS = origGetSS;
-      enqueueEmail = origEnqueueEmail;
+      getSS_ = origGetSS;
+      enqueueEmail_ = origEnqueueEmail;
       if (origLockService !== undefined) global.LockService = origLockService;
       if (origUtilities !== undefined) global.Utilities = origUtilities;
       if (origSession !== undefined) global.Session = origSession;
@@ -623,11 +623,11 @@ function runTests() {
         getActiveUser: function() { return { getEmail: function() { return ""; } }; }
       };
       assert(getActiveUserEmail("SubUser@example.com") === "", "Must reject unsigned plain-text clientEmail when Session email is empty");
-      var validToken = createSignedAuthToken("SubUser@example.com");
+      var validToken = createSignedAuthToken_("SubUser@example.com");
       assert(getActiveUserEmail(validToken) === "subuser@example.com", "Should accept valid signed auth token when Session email is empty");
       var tamperedToken = validToken.replace("subuser@example.com", "admin@gocathedral.com");
       assert(getActiveUserEmail(tamperedToken) === "", "Must reject tampered auth token");
-      var expiredToken = createSignedAuthToken("SubUser@example.com", -1000);
+      var expiredToken = createSignedAuthToken_("SubUser@example.com", -1000);
       assert(getActiveUserEmail(expiredToken) === "", "Must reject expired auth token");
 
       if (origSession !== undefined) global.Session = origSession;
@@ -639,24 +639,24 @@ function runTests() {
         "PS_CLIENT_ID": "my-client-id",
         "PS_CLIENT_SECRET": "super-secret-value"
       };
-      var publicSettings = sanitizeSettingsForClient(rawSettings, false);
+      var publicSettings = sanitizeSettingsForClient_(rawSettings, false);
       assert(publicSettings["Email Mode"] === "Live", "Public settings should preserve non-sensitive keys");
       assert(publicSettings["PS_CLIENT_SECRET"] === undefined, "Public settings must strip PS_CLIENT_SECRET");
       assert(publicSettings["PS_CLIENT_ID"] === undefined, "Public settings must strip PS_CLIENT_ID");
       assert(publicSettings["PS_URL"] === undefined, "Public settings must strip PS_URL");
 
-      var adminSettings = sanitizeSettingsForClient(rawSettings, true);
+      var adminSettings = sanitizeSettingsForClient_(rawSettings, true);
       assert(adminSettings["PS_CLIENT_ID"] === "my-client-id", "Admin settings should include PS_CLIENT_ID");
       assert(adminSettings["PS_CLIENT_SECRET"] === MASKED_SECRET_VALUE, "Admin settings must mask PS_CLIENT_SECRET");
     });
 
     it("Performance & Reliability: submitMultipleAbsenceRequests batch write and processEmailQueue failed-row preservation", function() {
-      var origGetSS = getSS;
+      var origGetSS = getSS_;
       var origLockService = typeof LockService !== 'undefined' ? LockService : undefined;
       var origUtilities = typeof Utilities !== 'undefined' ? Utilities : undefined;
       var origSession = typeof Session !== 'undefined' ? Session : undefined;
       var origCacheService = typeof CacheService !== 'undefined' ? CacheService : undefined;
-      var origEnqueueEmail = enqueueEmail;
+      var origEnqueueEmail = enqueueEmail_;
 
       var setValuesCalls = 0;
       var appendedBatchRows = null;
@@ -698,7 +698,7 @@ function runTests() {
           return { get: function() { return null; }, put: function() {}, remove: function() {} };
         }
       };
-      enqueueEmail = function() {};
+      enqueueEmail_ = function() {};
 
       var emailQueueData = [
         ["Timestamp", "To", "Subject", "Body", "Options", "Status"],
@@ -706,7 +706,7 @@ function runTests() {
         [new Date(), "fail@gocathedral.com", "Subj 2", "Body 2", "{}", "Pending"]
       ];
 
-      getSS = function() {
+      getSS_ = function() {
         return {
           getSheetByName: function(name) {
             if (name === "Absence Requests") {
@@ -752,8 +752,8 @@ function runTests() {
       assert(appendedBatchRows.length === 2, "Expected 2 rows in batch write");
 
       // Test processEmailQueue: make 2nd email throw so its status becomes Failed
-      var origSendEmailHelper = sendEmailHelper;
-      sendEmailHelper = function(to) {
+      var origSendEmailHelper = sendEmailHelper_;
+      sendEmailHelper_ = function(to) {
         if (to === "fail@gocathedral.com") throw new Error("Quota exceeded");
         return "SENT";
       };
@@ -764,9 +764,9 @@ function runTests() {
       assert(updatedEmailStatuses[2][0].indexOf("Failed:") === 0, "Second email should be marked Failed");
       assert(deletedEmailRowRanges.length === 1 && deletedEmailRowRanges[0].startRow === 2 && deletedEmailRowRanges[0].numRows === 1, "Only the Sent row (row 2) should be deleted; Failed row (row 3) must be preserved");
 
-      sendEmailHelper = origSendEmailHelper;
-      getSS = origGetSS;
-      enqueueEmail = origEnqueueEmail;
+      sendEmailHelper_ = origSendEmailHelper;
+      getSS_ = origGetSS;
+      enqueueEmail_ = origEnqueueEmail;
       if (origLockService !== undefined) global.LockService = origLockService;
       if (origUtilities !== undefined) global.Utilities = origUtilities;
       if (origSession !== undefined) global.Session = origSession;
@@ -790,8 +790,10 @@ function runTests() {
     });
 
     it("Admin & Operations Tooling: Bell Schedule CRUD/CSV and Email Queue Manager", function() {
-      var origGetSS = getSS;
-      var origSendEmailHelper = sendEmailHelper;
+      var origGetSS = getSS_;
+      var origGetSettings = getSettings_;
+      var origSendEmailHelper = sendEmailHelper_;
+      if (originalGetSettings) getSettings_ = originalGetSettings;
       var origLockService = typeof LockService !== 'undefined' ? LockService : undefined;
       var origSession = typeof Session !== 'undefined' ? Session : undefined;
       var origCacheService = typeof CacheService !== 'undefined' ? CacheService : undefined;
@@ -907,7 +909,7 @@ function runTests() {
       _globalRosterCache = null;
       _globalDatesCache = null;
 
-      getSS = function() {
+      getSS_ = function() {
         return {
           getSheetByName: function(name) {
             if (name === "Dates") return mockDatesSheet;
@@ -921,12 +923,12 @@ function runTests() {
       // 1. Test single date save & clear
       var singleSave = saveBellScheduleDateAdmin("8/18/2026", "blue", "admin@gocathedral.com");
       assert(singleSave.success === true && singleSave.date === "2026-08-18" && singleSave.color === "Blue", "Expected M/D/YYYY and lowercase color to normalize to 2026-08-18 / Blue");
-      var cachedColors = getDateColorsCached();
+      var cachedColors = getDateColorsCached_();
       assert(cachedColors["2026-08-17"] === "Green" && cachedColors["2026-08-18"] === "Blue", "Expected cached bell schedule to include both dates");
 
       var clearRes = saveBellScheduleDateAdmin("2026-08-17", "", "admin@gocathedral.com");
       assert(clearRes.success === true, "Expected clearing a date to succeed");
-      cachedColors = getDateColorsCached();
+      cachedColors = getDateColorsCached_();
       assert(cachedColors["2026-08-17"] === undefined && cachedColors["2026-08-18"] === "Blue", "Expected 2026-08-17 to be removed after clearing");
 
       // 2. Test bulk CSV upsert (merge & replace)
@@ -941,7 +943,7 @@ function runTests() {
       var qStatus = getEmailQueueStatus("admin@gocathedral.com");
       assert(qStatus.pendingCount === 1 && qStatus.failedCount === 2 && qStatus.items.length === 3, "Expected 1 pending and 2 failed emails in queue status");
 
-      sendEmailHelper = function() { return "SENT"; };
+      sendEmailHelper_ = function() { return "SENT"; };
       var retryRes = retryFailedEmails("admin@gocathedral.com");
       assert(retryRes.success === true && retryRes.retriedCount === 2, "Expected 2 failed emails to be retried");
       assert(retryRes.status.pendingCount === 0 && retryRes.status.failedCount === 0, "Expected queue to be empty after retry and processEmailQueue");
@@ -954,8 +956,8 @@ function runTests() {
       assert(resolveBellScheduleColorFromPSRecord({ insession: "1", cycle_day_name: "A", bell_schedule_name: "FINALS 1-2" }) === "FINALS 1-2", "Expected non-Green/Blue/Gold bell schedule to use bell_schedule_name");
 
       var origUrlFetchApp = global.UrlFetchApp;
-      var origGetSettings = getSettings;
-      getSettings = function() {
+      var origGetSettings = getSettings_;
+      getSettings_ = function() {
         return {
           "PS_URL": "https://ps.gocathedral.com",
           "PS_CLIENT_ID": "test-id",
@@ -1078,7 +1080,7 @@ function runTests() {
       );
       assert(localDetails.isoDate === "2026-10-30", "Expected getAbsenceDetailsLocal to populate isoDate as 2026-10-30, got: " + localDetails.isoDate);
 
-      var createSyncRes = syncSubDutyCalendarEvent("sub1@gocathedral.com", "Assigned", {
+      var createSyncRes = syncSubDutyCalendarEvent_("sub1@gocathedral.com", "Assigned", {
         absenceId: localDetails.id,
         teacherName: localDetails.teacherName,
         teacherEmail: "jdoe@gocathedral.com",
@@ -1092,7 +1094,7 @@ function runTests() {
       assert(createSyncRes.synced === true && createSyncRes.action === "created" && mockEventsStore.length === 1, "Expected Assigned sync to create 1 calendar event");
       assert(mockEventsStore[0].getTag("subapp_key") === "ABS-999_P2", "Expected created calendar event to have subapp_key tag ABS-999_P2");
 
-      var updateSyncRes = syncSubDutyCalendarEvent("sub1@gocathedral.com", "Modified", {
+      var updateSyncRes = syncSubDutyCalendarEvent_("sub1@gocathedral.com", "Modified", {
         absenceId: "ABS-999",
         teacherName: "Jane Doe",
         teacherEmail: "jdoe@gocathedral.com",
@@ -1106,7 +1108,7 @@ function runTests() {
       assert(updateSyncRes.synced === true && updateSyncRes.action === "updated" && mockEventsStore.length === 1, "Expected Modified sync to update existing calendar event in place");
       assert(mockEventsStore[0].location.indexOf("Room 204") !== -1, "Expected updated calendar event location to reflect Room 204");
 
-      var cancelSyncRes = syncSubDutyCalendarEvent("sub1@gocathedral.com", "Canceled", {
+      var cancelSyncRes = syncSubDutyCalendarEvent_("sub1@gocathedral.com", "Canceled", {
         absenceId: "ABS-999",
         teacherName: "Jane Doe",
         date: "Oct 30, 2026",
@@ -1166,7 +1168,7 @@ function runTests() {
         }
       };
 
-      getSS = function() {
+      getSS_ = function() {
         return {
           getSheetByName: function(name) { return mockSheetsForPayroll[name] || null; },
           insertSheet: function(name) {
@@ -1175,7 +1177,7 @@ function runTests() {
           }
         };
       };
-      if (typeof clearRosterCache === "function") clearRosterCache();
+      if (typeof clearRosterCache_ === "function") clearRosterCache_();
 
       var samplePayrollCsv1 =
         '"Teacher Name","Duties","Extras","Extra (Pay)","Totals"\n' +
@@ -1245,7 +1247,7 @@ function runTests() {
           return null;
         }
       };
-      var compatRead = readV2AbsenceDataCompat(mockV2SS);
+      var compatRead = readV2AbsenceDataCompat_(mockV2SS);
       assert(compatRead && compatRead.absenceData.length === 2, "Expected readV2AbsenceDataCompat to reconstruct header + 1 absence row");
       assert(compatRead.absenceData[1][4] === "1, 2, 10", "Expected reconstructed periods string '1, 2, 10'");
       assert(compatRead.absenceData[1][9] === "Kelley, Ethan" && compatRead.absenceData[1][10] === "Tappel, Tim" && compatRead.absenceData[1][18] === "No Sub Needed", "Expected reconstructed period sub columns to match");
@@ -1270,9 +1272,9 @@ function runTests() {
           "teacher" + bs + "@gocathedral.com-" + String((bs % 8) + 1)
         ]);
       }
-      _writeMasterScheduleToScriptCache(mockChunkCache, bigScheduleRows);
+      writeMasterScheduleToScriptCache_(mockChunkCache, bigScheduleRows);
       assert(chunkStore["master_schedule_chunks"] !== undefined && parseInt(chunkStore["master_schedule_chunks"], 10) >= 2, "Expected >100KB Master Schedule to be split into >= 2 CacheService chunks");
-      var rehydratedSched = _readMasterScheduleFromScriptCache(mockChunkCache);
+      var rehydratedSched = readMasterScheduleFromScriptCache_(mockChunkCache);
       assert(rehydratedSched && rehydratedSched.length === 1201 && rehydratedSched[1200][1] === "teacher1199@gocathedral.com", "Expected multi-chunk Master Schedule to rehydrate all 1201 rows intact");
 
       // Test 12: syncMasterScheduleToStaffRoster automatically writes TEACHING_PERIODS (Col K) and SCHEDULE_BY_TERM (Col L)
@@ -1309,7 +1311,7 @@ function runTests() {
         ["New, Teacher", "newteacher@gocathedral.com", "1", "1101", "ART", "3601", "newteacher@gocathedral.com-1"],
         ["New, Teacher", "newteacher@gocathedral.com", "4", "1101", "ART S2", "3603", "newteacher@gocathedral.com-4"]
       ];
-      syncMasterScheduleToStaffRoster(sampleSyncSchedData, mockSyncSS);
+      syncMasterScheduleToStaffRoster_(sampleSyncSchedData, mockSyncSS);
       assert(writtenKLBlock && writtenKLBlock.length === 2, "Expected K:L block to be written for header + 1 existing roster row");
       assert(writtenKLBlock[0][0] === "TEACHING_PERIODS" && writtenKLBlock[0][1] === "SCHEDULE_BY_TERM", "Expected K1:L1 headers to be TEACHING_PERIODS and SCHEDULE_BY_TERM");
       assert(writtenKLBlock[1][0] === "'3, 5", "Expected active term (3601) TEACHING_PERIODS for Adam Barth to be plain-text prefixed \"'3, 5\"");
@@ -1321,7 +1323,7 @@ function runTests() {
       var mockCaseSS = {
         getSheetByName: function(name) { return name === "Payperiods" ? mockPayperiodsSheet : null; }
       };
-      assert(getSheetOrThrow(mockCaseSS, "PayPeriods") === mockPayperiodsSheet, "Expected getSheetOrThrow('PayPeriods') to resolve live 'Payperiods' sheet");
+      assert(getSheetOrThrow_(mockCaseSS, "PayPeriods") === mockPayperiodsSheet, "Expected getSheetOrThrow('PayPeriods') to resolve live 'Payperiods' sheet");
 
       // Verify sanitizeSettingsForClient strips internal server-only blobs on public payloads
       var sampleSettingsBlob = {
@@ -1330,10 +1332,10 @@ function runTests() {
         "Period Bell Times": '{"Green":{}}',
         "PS_CLIENT_SECRET": "top-secret"
       };
-      var publicSafe = sanitizeSettingsForClient(sampleSettingsBlob, false);
+      var publicSafe = sanitizeSettingsForClient_(sampleSettingsBlob, false);
       assert(publicSafe["Email Mode"] === "Live", "Expected Email Mode in public settings");
       assert(publicSafe["Date Bell Schedule Names"] === undefined && publicSafe["Period Bell Times"] !== undefined, "Expected Date Bell Schedule Names stripped from public payload settings while Period Bell Times is preserved");
-      var adminSafe = sanitizeSettingsForClient(sampleSettingsBlob, true);
+      var adminSafe = sanitizeSettingsForClient_(sampleSettingsBlob, true);
       assert(adminSafe["Date Bell Schedule Names"] !== undefined && adminSafe["Period Bell Times"] !== undefined, "Expected server-only bell schedule blobs preserved in admin settings");
 
       // Verify apostrophe-prefixed and Date-coerced periods are normalized cleanly for Master Schedule lookups
@@ -1401,22 +1403,22 @@ function runTests() {
         ["Quenichet, Karrie A", "kquenichet@gocathedral.com", "Teacher", ""],
         ["Kasberg, Cece", "ckasberg@gocathedral.com", "Teacher", ""]
       ];
-      syncV2SheetsForAbsenceRows(incSS, [kqLegacyRow], kqScheduleLookup, incRoster, { "2026-11-02": "Green" }, { "Term ID": "3601" });
+      syncV2SheetsForAbsenceRows_(incSS, [kqLegacyRow], kqScheduleLookup, incRoster, { "2026-11-02": "Green" }, { "Term ID": "3601" });
       assert(absClearCount === 0 && asgClearCount === 0, "Expected incremental append to NOT call clearContents()");
       assert(incAbsData.length === 2 && incAsgData.length === 3, "Expected 1 Absence row and 2 Coverage_Assignments rows appended");
 
       // Update Period 1 sub assignment in-place without passing scheduleLookup (uses snapshotted course/room)
       var kqUpdatedRow = kqLegacyRow.slice();
       kqUpdatedRow[9] = "Kasberg, Cece";
-      syncV2SheetsForAbsenceRows(incSS, [kqUpdatedRow], null, incRoster, { "2026-11-02": "Green" }, { "Term ID": "3601" });
+      syncV2SheetsForAbsenceRows_(incSS, [kqUpdatedRow], null, incRoster, { "2026-11-02": "Green" }, { "Term ID": "3601" });
       assert(absClearCount === 0 && asgClearCount === 0, "Expected in-place sub assignment sync to NOT call clearContents()");
       assert(incAsgData[1][8] === "Assigned" && incAsgData[1][9] === "ckasberg@gocathedral.com" && incAsgData[1][10] === "Kasberg, Cece" && incAsgData[1][6] === "FAITH IN FILMS (A)", "Expected in-place assignment row update to preserve snapshotted course and update sub name");
 
       // Test 15: V2-Only Store (when "Absence Requests" sheet does NOT exist)
-      var v2OnlyReadData = readAbsenceDataFromStore(incSS);
+      var v2OnlyReadData = readAbsenceDataFromStore_(incSS);
       assert(v2OnlyReadData && v2OnlyReadData.length === 2, "Expected readAbsenceDataFromStore to read 1 absence row + header from V2 sheets without 'Absence Requests'");
       assert(v2OnlyReadData[1][0] === "96eeb4db-05b0-4657-bfe7-7967580116a4" && v2OnlyReadData[1][9] === "Kasberg, Cece", "Expected compatibility row from V2 store to include Period 1 sub 'Kasberg, Cece'");
-      var v2CompatRes = readV2AbsenceDataCompat(incSS);
+      var v2CompatRes = readV2AbsenceDataCompat_(incSS);
       assert(v2CompatRes.snapshottedScheduleLookup["kquenichet@gocathedral.com-1"].course === "FAITH IN FILMS (A)", "Expected snapshottedScheduleLookup to preserve course name");
 
       // Test 16: Reject absence submission or update when date is missing or blank
@@ -1504,7 +1506,7 @@ function runTests() {
           };
         }
       };
-      if (typeof clearRosterCache === "function") clearRosterCache();
+      if (typeof clearRosterCache_ === "function") clearRosterCache_();
 
       // Simulate non-SSO session (empty Session email)
       global.Session = {
@@ -1517,10 +1519,10 @@ function runTests() {
       assert(adminOtpReq.success === false && adminOtpReq.error.indexOf("Google Workspace SSO") !== -1, "Expected Admin OTP request to be blocked with SSO requirement message");
 
       // 21b. Even if an Admin had a signed token, getUserData and getInitialPayload block Admin when not on Google SSO
-      var forgedAdminToken = createSignedAuthToken("admin@gocathedral.com");
+      var forgedAdminToken = createSignedAuthToken_("admin@gocathedral.com");
       var adminBlockedInUserData = false;
       try {
-        getUserData(getSS(), forgedAdminToken);
+        getUserData_(getSS_(), forgedAdminToken);
       } catch (adminErr) {
         adminBlockedInUserData = adminErr.message.indexOf("Google Workspace SSO") !== -1;
       }
@@ -1528,7 +1530,7 @@ function runTests() {
 
       // 21c. Teacher account can request a 6-digit OTP, verify it, and receive a valid signed session token
       var lastOtpEmailSubject = "";
-      sendEmailHelper = function(to, subj) {
+      sendEmailHelper_ = function(to, subj) {
         lastOtpEmailSubject = subj;
         return "SENT";
       };
@@ -1547,7 +1549,7 @@ function runTests() {
       var replayVerify = verifyLoginCode("kquenichet@gocathedral.com", realCode);
       assert(replayVerify.success === false, "Expected OTP code to be single-use and rejected on replay");
 
-      var verifiedTeacherUser = getUserData(getSS(), rightVerify.authToken);
+      var verifiedTeacherUser = getUserData_(getSS_(), rightVerify.authToken);
       assert(verifiedTeacherUser && verifiedTeacherUser.name === "Quenichet, Karrie A" && verifiedTeacherUser.role === "Teacher", "Expected signed authToken to authenticate Teacher in getUserData");
 
       // Test 22: S1 and S2 Sub Duties parsing, formatting, date-aware resolution, and Staff Roster inline updates
@@ -1593,7 +1595,7 @@ function runTests() {
           };
         }
       };
-      if (typeof clearRosterCache === "function") clearRosterCache();
+      if (typeof clearRosterCache_ === "function") clearRosterCache_();
 
       var inlineDutyRes = updateStaffDutyInlineAdmin("kquenichet@gocathedral.com", formatStaffDutyBySemester(["2"], ["6"]), "admin@gocathedral.com");
       assert(inlineDutyRes && inlineDutyRes.success === true, "Expected updateStaffDutyInlineAdmin to succeed for S1/S2 duty");
@@ -1607,7 +1609,7 @@ function runTests() {
         resetUnfilledCoverageReminderState_();
       }
       var reminderSentEmails = [];
-      sendEmailHelper = function(to, subj, body, opts) {
+      sendEmailHelper_ = function(to, subj, body, opts) {
         reminderSentEmails.push({ to: to, subject: subj, body: body, options: opts });
         return "SENT";
       };
@@ -1640,7 +1642,7 @@ function runTests() {
           return { getValues: function() { return reminderRosterRows; } };
         }
       };
-      if (typeof clearRosterCache === "function") clearRosterCache();
+      if (typeof clearRosterCache_ === "function") clearRosterCache_();
 
       var reminderAbsenceRows = [
         [
@@ -1680,7 +1682,7 @@ function runTests() {
 
       // Green Day Period 2 starts at 09:10. Set mockNow to 08:58 (12 minutes before Period 2 start, after Advisory starts at 08:40).
       var mockNow12MinBeforeP2 = new Date(2026, 10, 12, 8, 58, 0);
-      var remResult1 = checkAndSendUnfilledCoverageReminders(mockNow12MinBeforeP2, getSS());
+      var remResult1 = checkAndSendUnfilledCoverageReminders_(mockNow12MinBeforeP2, getSS_());
       assert(remResult1 && remResult1.checked === true && remResult1.duePeriods === 1 && remResult1.emailsSent === 1, "Expected 1 consolidated reminder email 12 minutes before Period 2, got: " + JSON.stringify(remResult1));
       assert(reminderSentEmails.length === 1, "Expected exactly 1 reminder email to be sent");
       assert(reminderSentEmails[0].to === "subcoord@gocathedral.com", "Expected reminder email to be sent to Sub Coordinator");
@@ -1696,7 +1698,7 @@ function runTests() {
 
       // Calling again 1 minute later (11 minutes before Period 2) should NOT send a duplicate email
       var mockNow11MinBeforeP2 = new Date(2026, 10, 12, 8, 59, 0);
-      var remResult2 = checkAndSendUnfilledCoverageReminders(mockNow11MinBeforeP2, getSS());
+      var remResult2 = checkAndSendUnfilledCoverageReminders_(mockNow11MinBeforeP2, getSS_());
       assert(remResult2 && remResult2.duePeriods === 0 && remResult2.emailsSent === 0, "Expected duplicate check in same period window to send 0 emails");
       assert(reminderSentEmails.length === 1, "Expected total reminder emails sent to remain 1");
 
@@ -1714,23 +1716,23 @@ function runTests() {
           return { getValues: function() { return cancelTestRosterRows; } };
         }
       };
-      if (typeof clearRosterCache === "function") clearRosterCache();
+      if (typeof clearRosterCache_ === "function") clearRosterCache_();
 
       var cancelNowRef = new Date(2026, 10, 18, 8, 0, 0); // Nov 18, 2026 8:00 AM
-      assert(isAbsenceWithin48Hours_("2026-11-19", "1, 2", cancelNowRef, getSS()) === true, "Expected absence tomorrow (Nov 19) to be within 48 hours of Nov 18 8:00 AM");
-      assert(isAbsenceWithin48Hours_("2026-11-25", "1, 2", cancelNowRef, getSS()) === false, "Expected absence 7 days away (Nov 25) to NOT be within 48 hours");
-      assert(isAbsenceWithin48Hours_("2026-11-10", "1, 2", cancelNowRef, getSS()) === false, "Expected past absence (Nov 10) to NOT be treated as within 48 hours");
-      assert(isExternalSubstituteByEmailOrName_(getSS(), "extsub@gocathedral.com") === true, "Expected extsub@gocathedral.com to be recognized as external Substitute");
-      assert(isExternalSubstituteByEmailOrName_(getSS(), "intsub@gocathedral.com") === false, "Expected internal Teacher not to be recognized as external Substitute");
+      assert(isAbsenceWithin48Hours_("2026-11-19", "1, 2", cancelNowRef, getSS_()) === true, "Expected absence tomorrow (Nov 19) to be within 48 hours of Nov 18 8:00 AM");
+      assert(isAbsenceWithin48Hours_("2026-11-25", "1, 2", cancelNowRef, getSS_()) === false, "Expected absence 7 days away (Nov 25) to NOT be within 48 hours");
+      assert(isAbsenceWithin48Hours_("2026-11-10", "1, 2", cancelNowRef, getSS_()) === false, "Expected past absence (Nov 10) to NOT be treated as within 48 hours");
+      assert(isExternalSubstituteByEmailOrName_(getSS_(), "extsub@gocathedral.com") === true, "Expected extsub@gocathedral.com to be recognized as external Substitute");
+      assert(isExternalSubstituteByEmailOrName_(getSS_(), "intsub@gocathedral.com") === false, "Expected internal Teacher not to be recognized as external Substitute");
 
       var enqueuedCancelEmails = [];
-      var origEnqueueEmail = enqueueEmail;
-      enqueueEmail = function(to, subj, body, opts) {
+      var origEnqueueEmail = enqueueEmail_;
+      enqueueEmail_ = function(to, subj, body, opts) {
         enqueuedCancelEmails.push({ to: to, subject: subj, body: body, options: opts || {} });
       };
 
       // Verify sendSubNotification('Canceled') CCs Sub Coordinator for external Substitute, but not for internal Teacher
-      sendSubNotification("extsub@gocathedral.com", "Canceled", {
+      sendSubNotification_("extsub@gocathedral.com", "Canceled", {
         id: "abs-ext-1",
         teacherName: "UnfilledOne Teacher",
         date: "Nov 25, 2026",
@@ -1743,7 +1745,7 @@ function runTests() {
       assert(enqueuedCancelEmails.length === 1, "Expected 1 enqueued email for external sub cancellation");
       assert(enqueuedCancelEmails[0].to === "extsub@gocathedral.com" && enqueuedCancelEmails[0].options.cc === "subcoord@gocathedral.com", "Expected external Substitute cancellation email to CC subcoord@gocathedral.com, got cc: " + enqueuedCancelEmails[0].options.cc);
 
-      sendSubNotification("intsub@gocathedral.com", "Canceled", {
+      sendSubNotification_("intsub@gocathedral.com", "Canceled", {
         id: "abs-int-1",
         teacherName: "UnfilledOne Teacher",
         date: "Nov 25, 2026",
@@ -1793,13 +1795,13 @@ function runTests() {
       assert(intSubCancelEmail && !intSubCancelEmail.options.cc, "Expected internal sub cancellation during cancelAbsence not to CC Sub Coordinator");
       assert(teacherCancelConfEmail && teacherCancelConfEmail.options.cc === "subcoord@gocathedral.com", "Expected teacher cancellation confirmation within 48h to CC Sub Coordinator");
 
-      enqueueEmail = origEnqueueEmail;
+      enqueueEmail_ = origEnqueueEmail;
 
-      getSettings = origGetSettings;
+      getSettings_ = origGetSettings;
       if (origUrlFetchApp !== undefined) global.UrlFetchApp = origUrlFetchApp;
 
-      sendEmailHelper = origSendEmailHelper;
-      getSS = origGetSS;
+      sendEmailHelper_ = origSendEmailHelper;
+      getSS_ = origGetSS;
       if (origLockService !== undefined) global.LockService = origLockService;
       if (origSession !== undefined) global.Session = origSession;
       if (origCacheService !== undefined) global.CacheService = origCacheService;
@@ -1817,10 +1819,10 @@ function runTests() {
       assert(mergeSchedulePeriodsForTerm({ "3601": ["1"] }, "3603") === null, "Expected null when neither target term nor full-year term exists");
 
       // Setup mocks for assignSubToPeriod, saveSubstituteAvailability, and approvePayPeriod
-      var origGetSS = getSS;
-      var origGetSettings = getSettings;
-      var origSendEmailHelper = sendEmailHelper;
-      var origEnqueueEmail = enqueueEmail;
+      var origGetSS = getSS_;
+      var origGetSettings = getSettings_;
+      var origSendEmailHelper = sendEmailHelper_;
+      var origEnqueueEmail = enqueueEmail_;
       var origLockService = typeof LockService !== 'undefined' ? LockService : undefined;
       var origSession = typeof Session !== 'undefined' ? Session : undefined;
       var origCacheService = typeof CacheService !== 'undefined' ? CacheService : undefined;
@@ -1937,12 +1939,12 @@ function runTests() {
         "Payroll": makeSheetMock(mockPayrollRows)
       };
 
-      getSS = function() {
+      getSS_ = function() {
         return {
           getSheetByName: function(n) { return mockSheets[n] || null; }
         };
       };
-      getSettings = function() {
+      getSettings_ = function() {
         return {
           "Email Mode": "Live",
           "Redirect Email": "admin@gocathedral.com",
@@ -1951,10 +1953,10 @@ function runTests() {
           "RolePermissions": "{}"
         };
       };
-      enqueueEmail = function() {};
-      if (typeof clearRosterCache === "function") clearRosterCache();
-      if (typeof clearDatesCache === "function") clearDatesCache();
-      if (typeof clearSubAvailabilityCache === "function") clearSubAvailabilityCache();
+      enqueueEmail_ = function() {};
+      if (typeof clearRosterCache_ === "function") clearRosterCache_();
+      if (typeof clearDatesCache_ === "function") clearDatesCache_();
+      if (typeof clearSubAvailabilityCache_ === "function") clearSubAvailabilityCache_();
 
       // 2. Full-year (3600) conflict detected on S2 date even when 3603 periods exist
       var fullYearErr = null;
@@ -2021,12 +2023,12 @@ function runTests() {
 
       // 7. approvePayPeriod email subject includes rangeString
       var capturedPayEmails = [];
-      sendEmailHelper = function(to, subject, body, options) {
+      sendEmailHelper_ = function(to, subject, body, options) {
         capturedPayEmails.push({ to: to, subject: subject, body: body, options: options });
         return "SENT";
       };
       mockRosterRows.push(["HR, User", "hr@gocathedral.com", "HR", "", "", "", "", "", "", "", "", ""]);
-      if (typeof clearRosterCache === "function") clearRosterCache();
+      if (typeof clearRosterCache_ === "function") clearRosterCache_();
 
       activeSessionEmail = "hr@gocathedral.com";
       var sampleCsv = '"Teacher Name","Duties","Extras","Extra (Pay)","Totals"\n"Sub One","1","1","$10.00 (1 Green)","2"\n';
@@ -2035,10 +2037,10 @@ function runTests() {
       assert(capturedPayEmails.length === 1 && capturedPayEmails[0].subject === "Pay Period 5 (2026-10-16 to 2026-10-31) approved", "Expected Pay Period email subject to include rangeString, got: " + (capturedPayEmails[0] ? capturedPayEmails[0].subject : "none"));
 
       // Restore mocks
-      getSS = origGetSS;
-      getSettings = origGetSettings;
-      sendEmailHelper = origSendEmailHelper;
-      enqueueEmail = origEnqueueEmail;
+      getSS_ = origGetSS;
+      getSettings_ = origGetSettings;
+      sendEmailHelper_ = origSendEmailHelper;
+      enqueueEmail_ = origEnqueueEmail;
       if (origLockService !== undefined) global.LockService = origLockService;
       if (origSession !== undefined) global.Session = origSession;
       if (origCacheService !== undefined) global.CacheService = origCacheService;
@@ -2046,8 +2048,182 @@ function runTests() {
     });
   });
 
+  describe("PR 2: Security, SSO, OTP Rate Limits & ScriptProperties", function() {
+    it("enforces SSO for HR/Sub Coordinator/Principal, rate-limits OTPs, stores PowerSchool creds in ScriptProperties, and guards migrateAbsenceRequestsToV2", function() {
+      resetMocks();
+
+      var origGetSS = getSS_;
+      var origGetSettings = getSettings_;
+      var origSendEmailHelper = sendEmailHelper_;
+      if (originalGetSettings) getSettings_ = originalGetSettings;
+      var origSession = typeof Session !== 'undefined' ? Session : undefined;
+      var origCacheService = typeof CacheService !== 'undefined' ? CacheService : undefined;
+      var origPropertiesService = typeof PropertiesService !== 'undefined' ? PropertiesService : undefined;
+
+      var cacheStore = {};
+      global.CacheService = {
+        getScriptCache: function() {
+          return {
+            get: function(k) { return Object.prototype.hasOwnProperty.call(cacheStore, k) ? cacheStore[k] : null; },
+            put: function(k, v) { cacheStore[k] = String(v); },
+            remove: function(k) { delete cacheStore[k]; }
+          };
+        }
+      };
+
+      var propsStore = {};
+      global.PropertiesService = {
+        getScriptProperties: function() {
+          return {
+            getProperty: function(k) { return Object.prototype.hasOwnProperty.call(propsStore, k) ? propsStore[k] : null; },
+            setProperty: function(k, v) { propsStore[k] = String(v); },
+            deleteProperty: function(k) { delete propsStore[k]; }
+          };
+        }
+      };
+
+      var activeSsoEmail = "";
+      global.Session = {
+        getActiveUser: function() { return { getEmail: function() { return activeSsoEmail; } }; },
+        getScriptTimeZone: function() { return "America/Indiana/Indianapolis"; }
+      };
+
+      var mockRosterRows = [
+        ["Name", "Email", "Role", "Duty"],
+        ["Admin, One", "admin@gocathedral.com", "Admin", ""],
+        ["HR, One", "hr@gocathedral.com", "HR", ""],
+        ["Coord, One", "subcoord@gocathedral.com", "Sub Coordinator", ""],
+        ["Principal, One", "principal@gocathedral.com", "Principal", ""],
+        ["Teacher, Otp", "otpteacher@gocathedral.com", "Teacher", ""],
+        ["Sub, Otp", "otpsub@gocathedral.com", "Substitute", ""]
+      ];
+      var mockSettingsRows = [
+        ["Setting Name", "Setting Value"],
+        ["Email Mode", "Live"],
+        ["Redirect Email", "admin@gocathedral.com"],
+        ["PS_URL", "https://legacy-ps.gocathedral.com"],
+        ["PS_CLIENT_ID", "legacy-id"],
+        ["PS_CLIENT_SECRET", "legacy-secret"]
+      ];
+
+      var makeSimpleSheet = function(rows) {
+        return {
+          getDataRange: function() { return { getValues: function() { return rows; } }; },
+          getLastRow: function() { return rows.length; },
+          getLastColumn: function() { return rows[0] ? rows[0].length : 0; },
+          getRange: function(r, c, numR, numC) {
+            return {
+              setValue: function(v) { rows[r - 1][c - 1] = v; },
+              setValues: function(vals) {
+                for (var ri = 0; ri < vals.length; ri++) {
+                  while (rows.length < r + ri) rows.push([]);
+                  for (var ci = 0; ci < vals[ri].length; ci++) {
+                    rows[r + ri - 1][c + ci - 1] = vals[ri][ci];
+                  }
+                }
+              }
+            };
+          },
+          appendRow: function(row) { rows.push(row); }
+        };
+      };
+
+      var mockSheets = {
+        "Staff Roster": makeSimpleSheet(mockRosterRows),
+        "Settings": makeSimpleSheet(mockSettingsRows)
+      };
+      getSS_ = function() {
+        return { getSheetByName: function(n) { return mockSheets[n] || null; } };
+      };
+      _globalRosterCache = null;
+      _globalSettingsCache = null;
+
+      // 1. Privileged SSO enforcement for HR, Sub Coordinator, and Principal
+      var privilegedEmails = ["hr@gocathedral.com", "subcoord@gocathedral.com", "principal@gocathedral.com"];
+      privilegedEmails.forEach(function(pEmail) {
+        var reqRes = requestLoginVerificationCode(pEmail);
+        assert(reqRes && reqRes.success === false && reqRes.error.indexOf("Google Workspace SSO") !== -1, "Expected OTP request blocked for privileged role: " + pEmail);
+
+        var verRes = verifyLoginCode(pEmail, "123456");
+        assert(verRes && verRes.success === false && verRes.error.indexOf("Google Workspace SSO") !== -1, "Expected OTP verify blocked for privileged role: " + pEmail);
+
+        var tok = createSignedAuthToken_(pEmail);
+        var blockedUserData = false;
+        try {
+          getUserData_(getSS_(), tok);
+        } catch (err) {
+          blockedUserData = err.message.indexOf("Google Workspace SSO") !== -1;
+        }
+        assert(blockedUserData, "Expected getUserData_ to block forged/manual token without SSO for: " + pEmail);
+      });
+
+      // Teacher & Substitute still allowed via OTP + signed token
+      var sentOtpCount = 0;
+      sendEmailHelper_ = function() { sentOtpCount++; return "SENT"; };
+      var subOtpReq = requestLoginVerificationCode("otpsub@gocathedral.com");
+      assert(subOtpReq && subOtpReq.success === true && sentOtpCount === 1, "Expected Substitute OTP request to succeed");
+
+      // 2. OTP Rate Limiting: immediate 2nd request triggers cooldown
+      var cooldownRes = requestLoginVerificationCode("otpsub@gocathedral.com");
+      assert(cooldownRes && cooldownRes.success === false && cooldownRes.error.indexOf("Please wait") !== -1, "Expected immediate 2nd OTP request to hit 60s cooldown, got: " + JSON.stringify(cooldownRes));
+
+      // Advance simulated lastSentAt past 60s up to 5 total sends in 1 hour, then 6th is blocked
+      var rateKey = "LOGIN_OTP_RATE_otpteacher@gocathedral.com";
+      var firstTeacherOtp = requestLoginVerificationCode("otpteacher@gocathedral.com");
+      assert(firstTeacherOtp && firstTeacherOtp.success === true, "Expected 1st teacher OTP to succeed");
+      for (var attempt = 2; attempt <= 5; attempt++) {
+        var rRec = JSON.parse(cacheStore[rateKey]);
+        rRec.lastSentAt = Date.now() - 65000;
+        cacheStore[rateKey] = JSON.stringify(rRec);
+        var nthRes = requestLoginVerificationCode("otpteacher@gocathedral.com");
+        assert(nthRes && nthRes.success === true, "Expected OTP #" + attempt + " after cooldown to succeed, got: " + JSON.stringify(nthRes));
+      }
+      var rRec6 = JSON.parse(cacheStore[rateKey]);
+      rRec6.lastSentAt = Date.now() - 65000;
+      cacheStore[rateKey] = JSON.stringify(rRec6);
+      var sixthRes = requestLoginVerificationCode("otpteacher@gocathedral.com");
+      assert(sixthRes && sixthRes.success === false && sixthRes.error.indexOf("Too many verification code requests") !== -1, "Expected 6th OTP within 1h to be rate-limited, got: " + JSON.stringify(sixthRes));
+
+      // 3. PowerSchool ScriptProperties auto-migration, updateSettings scrubbing, and masked frontend read
+      var autoCfg = getPowerSchoolConfig_(getSettings_(getSS_()));
+      assert(autoCfg.PS_URL === "https://legacy-ps.gocathedral.com" && propsStore["PS_CLIENT_SECRET"] === "legacy-secret", "Expected getPowerSchoolConfig_ to auto-migrate legacy Settings rows to ScriptProperties");
+
+      activeSsoEmail = "admin@gocathedral.com";
+      var updRes = updateSettings({
+        "PS_URL": "https://ps-new.gocathedral.com",
+        "PS_CLIENT_ID": "new-client-id",
+        "PS_CLIENT_SECRET": MASKED_SECRET_VALUE,
+        "Email Mode": "Live"
+      }, "admin@gocathedral.com");
+      assert(updRes && updRes.success === true, "Expected updateSettings to succeed");
+      assert(propsStore["PS_URL"] === "https://ps-new.gocathedral.com", "Expected PS_URL saved to ScriptProperties");
+      assert(propsStore["PS_CLIENT_ID"] === "new-client-id", "Expected PS_CLIENT_ID saved to ScriptProperties");
+      assert(propsStore["PS_CLIENT_SECRET"] === "legacy-secret", "Expected masked PS_CLIENT_SECRET submission to preserve existing secret in ScriptProperties");
+      assert(mockSettingsRows[3][1] === "" && mockSettingsRows[4][1] === "" && mockSettingsRows[5][1] === "", "Expected updateSettings to scrub PS_* values from Settings sheet");
+
+      _globalSettingsCache = null;
+      var feSettings = getSettingsForFrontend("admin@gocathedral.com");
+      assert(feSettings.PS_URL === "https://ps-new.gocathedral.com" && feSettings.PS_CLIENT_ID === "new-client-id" && feSettings.PS_CLIENT_SECRET === MASKED_SECRET_VALUE, "Expected getSettingsForFrontend to read PS_* from ScriptProperties and mask secret");
+
+      // 4. migrateAbsenceRequestsToV2() requires Admin unconditionally (even with undefined clientEmail)
+      activeSsoEmail = "otpteacher@gocathedral.com";
+      var migNonAdmin = migrateAbsenceRequestsToV2();
+      assert(migNonAdmin && migNonAdmin.success === false && migNonAdmin.error.indexOf("Unauthorized") !== -1, "Expected migrateAbsenceRequestsToV2() without args to reject non-Admin caller, got: " + JSON.stringify(migNonAdmin));
+
+      // Restore mocks
+      _globalRosterCache = null;
+      _globalSettingsCache = null;
+      getSS_ = origGetSS;
+      getSettings_ = origGetSettings;
+      sendEmailHelper_ = origSendEmailHelper;
+      if (origSession !== undefined) global.Session = origSession;
+      if (origCacheService !== undefined) global.CacheService = origCacheService;
+      if (origPropertiesService !== undefined) global.PropertiesService = origPropertiesService;
+    });
+  });
+
   // Teardown
-  if (originalGetSettings) getSettings = originalGetSettings;
+  if (originalGetSettings) getSettings_ = originalGetSettings;
   if (typeof GmailApp !== 'undefined') {
     GmailApp.sendEmail = originalGmailAppSendEmail;
   }
@@ -2059,10 +2235,10 @@ function runTests() {
 /**
  * Temporary benchmark function to measure execution time of enqueueEmail.
  */
-function benchmarkEnqueueEmail() {
+function benchmarkEnqueueEmail_() {
   var start = new Date().getTime();
   for (var i = 0; i < 100; i++) {
-    enqueueEmail("test@example.com", "Benchmark Test", "This is a benchmark test.");
+    enqueueEmail_("test@example.com", "Benchmark Test", "This is a benchmark test.");
   }
   var end = new Date().getTime();
   Logger.log("Execution time for 100 iterations: " + (end - start) + " ms");
@@ -2073,7 +2249,7 @@ function benchmarkEnqueueEmail() {
  * from O(N) API writes to a single O(1) bulk write.
  * Requires a large number of assignments in the 'Absence Requests' sheet.
  */
-function benchmarkBatchAssignSubs() {
+function benchmarkBatchAssignSubs_() {
   Logger.log("--- Starting batchAssignSubs Benchmark ---");
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName("Absence Requests");
@@ -2126,27 +2302,27 @@ function benchmarkBatchAssignSubs() {
  * Benchmark to measure the performance improvement of passing settings directly
  * to sendEmailHelper rather than it calling getSettings() internally.
  */
-function benchmarkSendEmailHelperLoop() {
+function benchmarkSendEmailHelperLoop_() {
   var N = 1000;
-  var ss = getSS();
+  var ss = getSS_();
 
   // Prime the cache
-  getSettings(ss);
+  getSettings_(ss);
 
   var startOld = new Date().getTime();
   for (let i = 0; i < N; i++) {
     // Calling without pre-fetched settings (Simulating old behavior)
-    sendEmailHelper("test@example.com", "Subject", "Body");
+    sendEmailHelper_("test@example.com", "Subject", "Body");
   }
   var endOld = new Date().getTime();
   var timeOld = endOld - startOld;
   Logger.log("Unoptimized sendEmailHelper loop (" + N + " iterations): " + timeOld + " ms");
 
   var startNew = new Date().getTime();
-  var preFetchedSettings = getSettings(ss);
+  var preFetchedSettings = getSettings_(ss);
   for (let i = 0; i < N; i++) {
     // Calling with pre-fetched settings (Optimized behavior)
-    sendEmailHelper("test@example.com", "Subject", "Body", null, preFetchedSettings);
+    sendEmailHelper_("test@example.com", "Subject", "Body", null, preFetchedSettings);
   }
   var endNew = new Date().getTime();
   var timeNew = endNew - startNew;

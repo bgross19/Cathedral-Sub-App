@@ -5,7 +5,7 @@
 /**
  * Helper to parse settings from the sheet data.
  */
-function _parseSettingsData(settingsSheet) {
+function parseSettingsData_(settingsSheet) {
   var settings = {};
   if (!settingsSheet) return settings;
 
@@ -25,7 +25,7 @@ function _parseSettingsData(settingsSheet) {
 /**
  * Helper to merge defaults and append missing ones to the sheet.
  */
-function _mergeAndAppendMissingDefaults(settings, defaults, settingsSheet) {
+function mergeAndAppendMissingDefaults_(settings, defaults, settingsSheet) {
   for (var k in defaults) {
     if (!(k in settings)) {
       settings[k] = defaults[k];
@@ -47,7 +47,7 @@ function _mergeAndAppendMissingDefaults(settings, defaults, settingsSheet) {
  */
 var _globalSettingsCache = null;
 
-function getSettings(ss) {
+function getSettings_(ss) {
   if (_globalSettingsCache) return _globalSettingsCache;
 
   var cache = CacheService.getScriptCache();
@@ -96,11 +96,11 @@ function getSettings(ss) {
   };
 
   try {
-    var sheetSS = ss || getSS();
-    var settingsSheet = getSheetOrThrow(sheetSS, "Settings");
+    var sheetSS = ss || getSS_();
+    var settingsSheet = getSheetOrThrow_(sheetSS, "Settings");
 
-    var settings = _parseSettingsData(settingsSheet);
-    settings = _mergeAndAppendMissingDefaults(settings, defaults, settingsSheet);
+    var settings = parseSettingsData_(settingsSheet);
+    settings = mergeAndAppendMissingDefaults_(settings, defaults, settingsSheet);
 
     _globalSettingsCache = settings;
     cache.put("app_settings", JSON.stringify(settings), 300); // Cache for 5 minutes
@@ -121,11 +121,11 @@ function getSettings(ss) {
  */
 function getStaffRosterForAdmin(clientEmail) {
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
-    var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
+    var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
     var data = rosterSheet.getDataRange().getValues();
     var roster = [];
 
@@ -153,7 +153,7 @@ function getStaffRosterForAdmin(clientEmail) {
 
     return roster;
   } catch (err) {
-    notifyAdminOfError("getStaffRosterForAdmin", err);
+    notifyAdminOfError_("getStaffRosterForAdmin", err);
     throw new Error("Failed to load staff roster: " + err.message);
   }
 }
@@ -163,7 +163,7 @@ var _globalRosterCache = null;
 /**
  * Retrieves the staff roster data from CacheService, falling back to reading the sheet.
  */
-function getRosterDataCached(ss) {
+function getRosterDataCached_(ss) {
   if (_globalRosterCache) return _globalRosterCache;
 
   var cache = CacheService.getScriptCache();
@@ -177,8 +177,8 @@ function getRosterDataCached(ss) {
     }
   }
 
-  var sheetSS = ss || getSS();
-  var rosterSheet = getSheetOrThrow(sheetSS, "Staff Roster");
+  var sheetSS = ss || getSS_();
+  var rosterSheet = getSheetOrThrow_(sheetSS, "Staff Roster");
   var rawRosterData = rosterSheet ? rosterSheet.getDataRange().getValues() : [];
   var rosterData = [];
   for (var rIdx = 0; rIdx < rawRosterData.length; rIdx++) {
@@ -203,7 +203,7 @@ function getRosterDataCached(ss) {
   return rosterData;
 }
 
-function clearRosterCache() {
+function clearRosterCache_() {
   _globalRosterCache = null;
   CacheService.getScriptCache().remove("staff_roster_data");
 }
@@ -216,16 +216,16 @@ function updateStaffRoleInlineAdmin(email, newRole, clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("updateStaffRoleInlineAdmin_lock", e);
+    notifyAdminOfError_("updateStaffRoleInlineAdmin_lock", e);
     return { success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
-    var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
+    var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
     var data = rosterSheet.getDataRange().getValues();
     var targetEmail = String(email).trim().toLowerCase();
 
@@ -245,13 +245,13 @@ function updateStaffRoleInlineAdmin(email, newRole, clientEmail) {
 
     if (rowIndexToUpdate !== -1) {
        rosterSheet.getRange(rowIndexToUpdate, 1, 1, 4).setValues([[currentName, targetEmail, newRole, currentDuty]]);
-       logAuditAction("STAFF_UPDATED", targetEmail, "Updated staff role inline: " + currentName + " to " + newRole, clientEmail);
-       clearRosterCache();
+       logAuditAction_("STAFF_UPDATED", targetEmail, "Updated staff role inline: " + currentName + " to " + newRole, clientEmail);
+       clearRosterCache_();
        return { success: true };
     }
     return { success: false, error: "Staff member not found." };
   } catch (err) {
-    notifyAdminOfError("updateStaffRoleInlineAdmin", err);
+    notifyAdminOfError_("updateStaffRoleInlineAdmin", err);
     return { success: false, error: err.message };
   } finally {
     lock.releaseLock();
@@ -266,16 +266,16 @@ function updateStaffDutyInlineAdmin(email, newDuty, clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("updateStaffDutyInlineAdmin_lock", e);
+    notifyAdminOfError_("updateStaffDutyInlineAdmin_lock", e);
     return { success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
-    var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
+    var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
     var data = rosterSheet.getDataRange().getValues();
     var targetEmail = String(email).trim().toLowerCase();
 
@@ -295,13 +295,13 @@ function updateStaffDutyInlineAdmin(email, newDuty, clientEmail) {
 
     if (rowIndexToUpdate !== -1) {
        rosterSheet.getRange(rowIndexToUpdate, 1, 1, 4).setValues([[currentName, targetEmail, currentRole, newDuty]]);
-       logAuditAction("STAFF_UPDATED", targetEmail, "Updated staff duty inline: " + currentName + " to " + newDuty, clientEmail);
-       clearRosterCache();
+       logAuditAction_("STAFF_UPDATED", targetEmail, "Updated staff duty inline: " + currentName + " to " + newDuty, clientEmail);
+       clearRosterCache_();
        return { success: true };
     }
     return { success: false, error: "Staff member not found." };
   } catch (err) {
-    notifyAdminOfError("updateStaffDutyInlineAdmin", err);
+    notifyAdminOfError_("updateStaffDutyInlineAdmin", err);
     return { success: false, error: err.message };
   } finally {
     lock.releaseLock();
@@ -316,17 +316,17 @@ function saveStaffMemberAdmin(staffData, clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("saveStaffMemberAdmin_lock", e);
+    notifyAdminOfError_("saveStaffMemberAdmin_lock", e);
     return {
       success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
-    var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
+    var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
     var data = rosterSheet.getDataRange().getValues();
 
     var originalEmail = staffData.originalEmail ? String(staffData.originalEmail).trim().toLowerCase() : "";
@@ -355,7 +355,7 @@ function saveStaffMemberAdmin(staffData, clientEmail) {
     if (rowIndexToUpdate !== -1) {
        // Update existing
        rosterSheet.getRange(rowIndexToUpdate, 1, 1, 4).setValues([[newName, newEmail, newRole, newDuty]]);
-       logAuditAction("STAFF_UPDATED", newEmail, "Updated staff member: " + newName + " (" + newRole + ", " + newDuty + ")", clientEmail);
+       logAuditAction_("STAFF_UPDATED", newEmail, "Updated staff member: " + newName + " (" + newRole + ", " + newDuty + ")", clientEmail);
     } else {
        // Check if new email already exists to prevent duplicates
        for (let i = 1; i < data.length; i++) {
@@ -367,15 +367,15 @@ function saveStaffMemberAdmin(staffData, clientEmail) {
        }
        // Append new
        rosterSheet.appendRow([newName, newEmail, newRole, newDuty]);
-       logAuditAction("STAFF_ADDED", newEmail, "Added staff member: " + newName + " (" + newRole + ", " + newDuty + ")", clientEmail);
+       logAuditAction_("STAFF_ADDED", newEmail, "Added staff member: " + newName + " (" + newRole + ", " + newDuty + ")", clientEmail);
     }
 
-    clearRosterCache();
+    clearRosterCache_();
 
         return {
       success: true };
   } catch (err) {
-    notifyAdminOfError("saveStaffMemberAdmin", err);
+    notifyAdminOfError_("saveStaffMemberAdmin", err);
     return {
       success: false, error: err.message };
   } finally {
@@ -391,17 +391,17 @@ function deleteStaffMemberAdmin(email, clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("deleteStaffMemberAdmin_lock", e);
+    notifyAdminOfError_("deleteStaffMemberAdmin_lock", e);
     return {
       success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
-    var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
+    var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
     var data = rosterSheet.getDataRange().getValues();
     var targetEmail = String(email).trim().toLowerCase();
     var targetIndex = -1;
@@ -415,9 +415,9 @@ function deleteStaffMemberAdmin(email, clientEmail) {
     }
 
     if (targetIndex !== -1) {
-      logAuditAction("STAFF_DELETED", targetEmail, "Deleted staff member", clientEmail);
+      logAuditAction_("STAFF_DELETED", targetEmail, "Deleted staff member", clientEmail);
       rosterSheet.deleteRow(targetIndex + 1);
-      clearRosterCache();
+      clearRosterCache_();
       return {
       success: true };
     }
@@ -425,7 +425,7 @@ function deleteStaffMemberAdmin(email, clientEmail) {
     return {
       success: false, error: "Staff member not found." };
   } catch (err) {
-    notifyAdminOfError("deleteStaffMemberAdmin", err);
+    notifyAdminOfError_("deleteStaffMemberAdmin", err);
     return {
       success: false, error: err.message };
   } finally {
@@ -441,17 +441,17 @@ function clearAllStaffDuties(clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("clearAllStaffDuties_lock", e);
+    notifyAdminOfError_("clearAllStaffDuties_lock", e);
     return {
       success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
-    var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
+    var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
     var lastRow = rosterSheet.getLastRow();
 
     if (lastRow > 1) {
@@ -459,13 +459,13 @@ function clearAllStaffDuties(clientEmail) {
       rosterSheet.getRange(2, 4, lastRow - 1, 1).clearContent();
     }
 
-    logAuditAction("STAFF_DUTIES_CLEARED", "All", "Admin cleared all staff duties", clientEmail);
-    clearRosterCache();
+    logAuditAction_("STAFF_DUTIES_CLEARED", "All", "Admin cleared all staff duties", clientEmail);
+    clearRosterCache_();
 
     return {
       success: true };
   } catch (err) {
-    notifyAdminOfError("clearAllStaffDuties", err);
+    notifyAdminOfError_("clearAllStaffDuties", err);
     return {
       success: false, error: err.message };
   } finally {
@@ -481,17 +481,17 @@ function bulkUpsertStaffRoster(updates, clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("bulkUpsertStaffRoster_lock", e);
+    notifyAdminOfError_("bulkUpsertStaffRoster_lock", e);
     return {
       success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
-    var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
+    var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
     var data = rosterSheet.getDataRange().getValues();
 
     var existingEmailsMap = {};
@@ -557,12 +557,12 @@ function bulkUpsertStaffRoster(updates, clientEmail) {
        rosterSheet.getRange(startRow, 1, newRows.length, 4).setValues(newRows);
     }
 
-    logAuditAction("STAFF_BULK_UPLOAD", "Multiple", "Processed " + processedCount + " staff records", clientEmail);
-    clearRosterCache();
+    logAuditAction_("STAFF_BULK_UPLOAD", "Multiple", "Processed " + processedCount + " staff records", clientEmail);
+    clearRosterCache_();
     return {
       success: true, updated: processedCount };
   } catch (err) {
-    notifyAdminOfError("bulkUpsertStaffRoster", err);
+    notifyAdminOfError_("bulkUpsertStaffRoster", err);
     return {
       success: false, error: err.message };
   } finally {
@@ -573,8 +573,8 @@ function bulkUpsertStaffRoster(updates, clientEmail) {
 
 function refreshMasterScheduleCache(clientEmail) {
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
     // Warm it immediately
@@ -583,7 +583,7 @@ function refreshMasterScheduleCache(clientEmail) {
     return {
       success: true };
   } catch (err) {
-    notifyAdminOfError("refreshMasterScheduleCache", err);
+    notifyAdminOfError_("refreshMasterScheduleCache", err);
     return {
       success: false, error: err.message };
   }
@@ -604,25 +604,36 @@ function refreshMasterScheduleCache(clientEmail) {
  */
 function getSettingsForFrontend(clientEmail) {
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
-    return sanitizeSettingsForClient(getSettings(ss), true);
+    var settings = getSettings_(ss);
+    var merged = {};
+    for (var k in settings) {
+      if (Object.prototype.hasOwnProperty.call(settings, k)) merged[k] = settings[k];
+    }
+    if (typeof getPowerSchoolConfig_ === "function") {
+      var psConfig = getPowerSchoolConfig_(settings);
+      merged["PS_URL"] = psConfig.PS_URL;
+      merged["PS_CLIENT_ID"] = psConfig.PS_CLIENT_ID;
+      merged["PS_CLIENT_SECRET"] = psConfig.PS_CLIENT_SECRET;
+    }
+    return sanitizeSettingsForClient_(merged, true);
   } catch (err) {
     throw new Error("Failed to fetch settings: " + err.message);
   }
 }
 
 /**
- * Updates settings in the Settings sheet.
+ * Updates settings in the Settings sheet (and stores PowerSchool credentials in ScriptProperties).
  */
 function updateSettings(newSettings, clientEmail) {
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
-    var settingsSheet = getSheetOrThrow(ss, "Settings");
+    var settingsSheet = getSheetOrThrow_(ss, "Settings");
 
     var data = settingsSheet.getDataRange().getValues();
     var settingsMap = {};
@@ -633,10 +644,20 @@ function updateSettings(newSettings, clientEmail) {
       settingsMap[String(data[i][0]).trim()] = i;
     }
 
+    // Ensure any legacy PowerSchool config in Settings is migrated before saving/scrubbing
+    if (typeof getPowerSchoolConfig_ === "function") {
+      getPowerSchoolConfig_(getSettings_(ss));
+    }
+    var savedPsToProps = (typeof savePowerSchoolConfig_ === "function") ? savePowerSchoolConfig_(newSettings) : false;
+    var psKeySet = { "PS_URL": true, "PS_CLIENT_ID": true, "PS_CLIENT_SECRET": true };
+
     var rowsToAppend = [];
     var dataChanged = false;
 
     for (var key in newSettings) {
+      if (psKeySet[key] && savedPsToProps) {
+        continue;
+      }
       if (key === "PS_CLIENT_SECRET" && newSettings[key] === MASKED_SECRET_VALUE) {
         // Preserve existing secret when the masked placeholder is submitted unchanged
         continue;
@@ -651,6 +672,15 @@ function updateSettings(newSettings, clientEmail) {
       }
     }
 
+    if (savedPsToProps) {
+      for (var psKey in psKeySet) {
+        if (settingsMap[psKey] !== undefined && data[settingsMap[psKey]][1] !== "") {
+          data[settingsMap[psKey]][1] = "";
+          dataChanged = true;
+        }
+      }
+    }
+
     if (dataChanged) {
       settingsSheet.getRange(1, 1, data.length, data[0].length).setValues(data);
     }
@@ -659,7 +689,7 @@ function updateSettings(newSettings, clientEmail) {
       settingsSheet.getRange(settingsSheet.getLastRow() + 1, 1, rowsToAppend.length, 2).setValues(rowsToAppend);
     }
 
-    logAuditAction("SETTINGS_UPDATED", "Global", "Updated application settings", clientEmail);
+    logAuditAction_("SETTINGS_UPDATED", "Global", "Updated application settings", clientEmail);
 
     // Clear the cache
     _globalSettingsCache = null;
@@ -669,7 +699,7 @@ function updateSettings(newSettings, clientEmail) {
         return {
       success: true };
   } catch (err) {
-    notifyAdminOfError("updateSettings", err);
+    notifyAdminOfError_("updateSettings", err);
     return {
       success: false, error: err.message };
   }
@@ -701,8 +731,8 @@ function updateSettings(newSettings, clientEmail) {
  */
 function clearMasterScheduleCache(clientEmail) {
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
     var sheet = ss.getSheetByName("Master Schedule Cache");
@@ -716,7 +746,7 @@ function clearMasterScheduleCache(clientEmail) {
     return {
       success: true };
   } catch (err) {
-    notifyAdminOfError("clearMasterScheduleCache", err);
+    notifyAdminOfError_("clearMasterScheduleCache", err);
     return {
       success: false, error: err.message };
   }
@@ -727,15 +757,15 @@ function clearMasterScheduleCache(clientEmail) {
  */
 function exportAllAbsenceRequests(clientEmail) {
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertRole(user, "admin");
 
-    var data = readAbsenceDataFromStore(ss);
+    var data = readAbsenceDataFromStore_(ss);
 
     return JSON.stringify(data);
   } catch (err) {
-    notifyAdminOfError("exportAllAbsenceRequests", err);
+    notifyAdminOfError_("exportAllAbsenceRequests", err);
     throw new Error("Failed to export absence requests: " + err.message);
   }
 }
@@ -748,19 +778,19 @@ function archiveAbsenceRequests(cutoffDateStr, clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("archiveAbsenceRequests_lock", e);
+    notifyAdminOfError_("archiveAbsenceRequests_lock", e);
     return {
       success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertRole(user, "admin");
 
     var useV2Store = typeof hasV2AbsenceSheets === "function" && hasV2AbsenceSheets(ss);
-    var mainSheet = useV2Store ? null : getSheetOrThrow(ss, "Absence Requests");
-    var data = useV2Store ? readAbsenceDataFromStore(ss) : mainSheet.getDataRange().getValues();
+    var mainSheet = useV2Store ? null : getSheetOrThrow_(ss, "Absence Requests");
+    var data = useV2Store ? readAbsenceDataFromStore_(ss) : mainSheet.getDataRange().getValues();
 
     var archiveSheet = ss.getSheetByName("Archived Data");
     if (!archiveSheet) {
@@ -832,13 +862,13 @@ function archiveAbsenceRequests(cutoffDateStr, clientEmail) {
         mainSheet.getRange(1, 1, rowsToKeep.length, rowsToKeep[0].length).setValues(rowsToKeep);
       }
 
-      logAuditAction("ARCHIVE_DATA", "N/A", "Archived " + rowsToArchive.length + " absence requests older than " + cutoffDateStr, clientEmail);
+      logAuditAction_("ARCHIVE_DATA", "N/A", "Archived " + rowsToArchive.length + " absence requests older than " + cutoffDateStr, clientEmail);
     }
 
     return {
       success: true, count: rowsToArchive.length };
   } catch (err) {
-    notifyAdminOfError("archiveAbsenceRequests", err);
+    notifyAdminOfError_("archiveAbsenceRequests", err);
     return {
       success: false, error: err.message };
   } finally {
@@ -878,7 +908,7 @@ function _parsePayrollCsvLine(line) {
  * Appends a pay period approval (or re-approval) snapshot to the "Payroll" sheet.
  * Creates the "Payroll" sheet with headers if it does not exist yet.
  */
-function _appendPayrollSheetSnapshot(ss, periodNumber, rangeString, csvString, approvedBy) {
+function appendPayrollSheetSnapshot_(ss, periodNumber, rangeString, csvString, approvedBy) {
   var payrollHeaders = [
     "Pay Period",
     "Date Range",
@@ -963,16 +993,16 @@ function approvePayPeriod(periodNumber, rangeString, csvString, clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("approvePayPeriod_lock", e);
+    notifyAdminOfError_("approvePayPeriod_lock", e);
     return { success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "HR Dashboard");
 
-    var payPeriodsSheet = getSheetOrThrow(ss, "PayPeriods");
+    var payPeriodsSheet = getSheetOrThrow_(ss, "PayPeriods");
     var payPeriodsData = payPeriodsSheet.getDataRange().getValues();
     var rowIndex = -1;
     var wasAlreadyApproved = false;
@@ -994,15 +1024,15 @@ function approvePayPeriod(periodNumber, rangeString, csvString, clientEmail) {
 
     // Write snapshot rows to the Payroll sheet on every approval or re-approval
     var actorName = (user && user.name) ? user.name : (clientEmail || "Admin");
-    var writtenRows = _appendPayrollSheetSnapshot(ss, periodNumber, rangeString, csvString, actorName);
+    var writtenRows = appendPayrollSheetSnapshot_(ss, periodNumber, rangeString, csvString, actorName);
 
     var actionWord = wasAlreadyApproved ? "re-approved" : "approved";
     var auditAction = wasAlreadyApproved ? "PAY_PERIOD_REAPPROVED" : "PAY_PERIOD_APPROVED";
-    logAuditAction(auditAction, "Period " + periodNumber, actorName + " " + actionWord + " pay period " + periodNumber + " (" + writtenRows + " payroll row(s) recorded)", clientEmail);
+    logAuditAction_(auditAction, "Period " + periodNumber, actorName + " " + actionWord + " pay period " + periodNumber + " (" + writtenRows + " payroll row(s) recorded)", clientEmail);
 
     // Get emails
-    var hrEmails = getEmailsByRole(ss, "hr");
-    var subCoordinatorEmails = getEmailsByRole(ss, "sub coordinator");
+    var hrEmails = getEmailsByRole_(ss, "hr");
+    var subCoordinatorEmails = getEmailsByRole_(ss, "sub coordinator");
 
     if (hrEmails.length === 0 && subCoordinatorEmails.length === 0) {
        return { success: true, reapproved: wasAlreadyApproved, rowsWritten: writtenRows, message: "Pay period " + actionWord + " and written to Payroll sheet, but no HR or Sub Coordinator emails found to notify." };
@@ -1024,11 +1054,11 @@ function approvePayPeriod(periodNumber, rangeString, csvString, clientEmail) {
     // Ensure there is at least one "To" recipient. If HR is empty, use sub coordinator as fallback if possible.
     var toEmail = hrEmails.length > 0 ? hrEmails.join(",") : subCoordinatorEmails.join(",");
 
-    sendEmailHelper(toEmail, subject, body, options);
+    sendEmailHelper_(toEmail, subject, body, options);
 
     return { success: true, reapproved: wasAlreadyApproved, rowsWritten: writtenRows };
   } catch (err) {
-    notifyAdminOfError("approvePayPeriod", err);
+    notifyAdminOfError_("approvePayPeriod", err);
     return { success: false, error: err.message };
   } finally {
     lock.releaseLock();
@@ -1040,17 +1070,17 @@ function bulkUpsertPayPeriods(updates, clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("bulkUpsertPayPeriods_lock", e);
+    notifyAdminOfError_("bulkUpsertPayPeriods_lock", e);
     return {
       success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "HR Dashboard");
 
-    var sheet = getSheetOrThrow(ss, "PayPeriods");
+    var sheet = getSheetOrThrow_(ss, "PayPeriods");
 
     // updates is an array of objects: {period: "", start: "", end: ""}
     var newRows = [];
@@ -1066,7 +1096,7 @@ function bulkUpsertPayPeriods(updates, clientEmail) {
        sheet.getRange(startRow, 1, newRows.length, 4).setValues(newRows);
     }
 
-    logAuditAction("PAY_PERIODS_BULK_UPLOAD", "Multiple", "Added " + newRows.length + " pay periods", clientEmail);
+    logAuditAction_("PAY_PERIODS_BULK_UPLOAD", "Multiple", "Added " + newRows.length + " pay periods", clientEmail);
 
     // Clear cache because PayPeriods data changed
     // In hrData, pay periods are retrieved directly from the sheet, so it's live
@@ -1075,7 +1105,7 @@ function bulkUpsertPayPeriods(updates, clientEmail) {
     return {
       success: true, updated: newRows.length };
   } catch (err) {
-    notifyAdminOfError("bulkUpsertPayPeriods", err);
+    notifyAdminOfError_("bulkUpsertPayPeriods", err);
     return {
       success: false, error: err.message };
   } finally {
@@ -1088,29 +1118,29 @@ function deleteAllPayPeriods(clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("deleteAllPayPeriods_lock", e);
+    notifyAdminOfError_("deleteAllPayPeriods_lock", e);
     return {
       success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "HR Dashboard");
 
-    var sheet = getSheetOrThrow(ss, "PayPeriods");
+    var sheet = getSheetOrThrow_(ss, "PayPeriods");
     var lastRow = sheet.getLastRow();
 
     if (lastRow > 1) {
        sheet.getRange(2, 1, lastRow - 1, 4).clearContent();
     }
 
-    logAuditAction("PAY_PERIODS_DELETE_ALL", "All", "Deleted all pay periods", clientEmail);
+    logAuditAction_("PAY_PERIODS_DELETE_ALL", "All", "Deleted all pay periods", clientEmail);
 
     return {
       success: true };
   } catch (err) {
-    notifyAdminOfError("deleteAllPayPeriods", err);
+    notifyAdminOfError_("deleteAllPayPeriods", err);
     return {
       success: false, error: err.message };
   } finally {
@@ -1120,11 +1150,11 @@ function deleteAllPayPeriods(clientEmail) {
 
 function loadPayPeriodsSettings(clientEmail) {
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "HR Dashboard");
 
-    var sheet = getSheetOrThrow(ss, "PayPeriods");
+    var sheet = getSheetOrThrow_(ss, "PayPeriods");
     var data = sheet.getDataRange().getValues();
     var payPeriods = [];
 
@@ -1198,7 +1228,7 @@ function _normalizeBellColor(colorRaw) {
  * Retrieves the Date -> Color map from CacheService or the Dates sheet,
  * and simultaneously populates the Date -> Bell Schedule Name map (Col C).
  */
-function getDateColorsCached(ss) {
+function getDateColorsCached_(ss) {
   if (_globalDatesCache) return _globalDatesCache;
 
   var cache = CacheService.getScriptCache();
@@ -1216,7 +1246,7 @@ function getDateColorsCached(ss) {
     }
   }
 
-  var sheetSS = ss || getSS();
+  var sheetSS = ss || getSS_();
   var datesSheet = sheetSS.getSheetByName("Dates");
   var dateColors = {};
   var dateBellScheduleNames = {};
@@ -1265,7 +1295,7 @@ function getDateColorsCached(ss) {
 /**
  * Retrieves the Date -> Bell Schedule Name map (Col C of Dates sheet).
  */
-function getDateBellScheduleNamesCached(ss) {
+function getDateBellScheduleNamesCached_(ss) {
   if (_globalDateBellScheduleNamesCache) return _globalDateBellScheduleNamesCache;
   var cache = CacheService.getScriptCache();
   var cachedNames = cache ? cache.get("bell_schedule_names") : null;
@@ -1275,11 +1305,11 @@ function getDateBellScheduleNamesCached(ss) {
       return _globalDateBellScheduleNamesCache;
     } catch (e) {}
   }
-  getDateColorsCached(ss);
+  getDateColorsCached_(ss);
   return _globalDateBellScheduleNamesCache || {};
 }
 
-function clearDatesCache() {
+function clearDatesCache_() {
   _globalDatesCache = null;
   _globalDateBellScheduleNamesCache = null;
   try {
@@ -1291,7 +1321,7 @@ function clearDatesCache() {
   } catch (e) {}
 }
 
-function _getOrCreateDatesSheet(ss) {
+function getOrCreateDatesSheet_(ss) {
   var sheet = ss.getSheetByName("Dates");
   if (!sheet) {
     sheet = ss.insertSheet("Dates");
@@ -1307,12 +1337,12 @@ function _getOrCreateDatesSheet(ss) {
  */
 function getBellScheduleDatesAdmin(clientEmail) {
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
-    return getDateColorsCached(ss);
+    return getDateColorsCached_(ss);
   } catch (err) {
-    notifyAdminOfError("getBellScheduleDatesAdmin", err);
+    notifyAdminOfError_("getBellScheduleDatesAdmin", err);
     throw new Error("Failed to load bell schedule dates: " + err.message);
   }
 }
@@ -1325,13 +1355,13 @@ function saveBellScheduleDateAdmin(dateStr, color, clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("saveBellScheduleDateAdmin_lock", e);
+    notifyAdminOfError_("saveBellScheduleDateAdmin_lock", e);
     return { success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
     var normalizedDate = _normalizeScheduleDateStr(dateStr);
@@ -1340,7 +1370,7 @@ function saveBellScheduleDateAdmin(dateStr, color, clientEmail) {
     }
     var normalizedColor = _normalizeBellColor(color);
 
-    var sheet = _getOrCreateDatesSheet(ss);
+    var sheet = getOrCreateDatesSheet_(ss);
     var data = sheet.getDataRange().getValues();
     var matchingRows = [];
 
@@ -1369,12 +1399,12 @@ function saveBellScheduleDateAdmin(dateStr, color, clientEmail) {
       sheet.appendRow([normalizedDate, normalizedColor, schedNameVal]);
     }
 
-    clearDatesCache();
-    logAuditAction("BELL_SCHEDULE_UPDATED", normalizedDate, "Set bell schedule color to " + (normalizedColor || "Cleared"), clientEmail);
+    clearDatesCache_();
+    logAuditAction_("BELL_SCHEDULE_UPDATED", normalizedDate, "Set bell schedule color to " + (normalizedColor || "Cleared"), clientEmail);
 
     return { success: true, date: normalizedDate, color: normalizedColor };
   } catch (err) {
-    notifyAdminOfError("saveBellScheduleDateAdmin", err);
+    notifyAdminOfError_("saveBellScheduleDateAdmin", err);
     return { success: false, error: err.message };
   } finally {
     lock.releaseLock();
@@ -1389,20 +1419,20 @@ function bulkUpsertBellScheduleDates(updates, replaceAll, clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("bulkUpsertBellScheduleDates_lock", e);
+    notifyAdminOfError_("bulkUpsertBellScheduleDates_lock", e);
     return { success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
     if (!updates || !Array.isArray(updates) || updates.length === 0) {
       return { success: false, error: "No valid schedule rows provided." };
     }
 
-    var sheet = _getOrCreateDatesSheet(ss);
+    var sheet = getOrCreateDatesSheet_(ss);
     var dateMap = {};
     var schedNameMap = {};
 
@@ -1449,12 +1479,12 @@ function bulkUpsertBellScheduleDates(updates, replaceAll, clientEmail) {
     sheet.getRange(1, 1, allRows.length, 3).setValues(allRows);
     sheet.getRange(1, 1, 1, 3).setFontWeight("bold");
 
-    clearDatesCache();
-    logAuditAction("BELL_SCHEDULE_BULK_UPLOAD", "Multiple (" + validUpdatesCount + ")", (replaceAll ? "Replaced" : "Merged") + " bell schedule with " + validUpdatesCount + " entries", clientEmail);
+    clearDatesCache_();
+    logAuditAction_("BELL_SCHEDULE_BULK_UPLOAD", "Multiple (" + validUpdatesCount + ")", (replaceAll ? "Replaced" : "Merged") + " bell schedule with " + validUpdatesCount + " entries", clientEmail);
 
     return { success: true, updated: validUpdatesCount, total: sortedDates.length, dateColors: dateMap };
   } catch (err) {
-    notifyAdminOfError("bulkUpsertBellScheduleDates", err);
+    notifyAdminOfError_("bulkUpsertBellScheduleDates", err);
     return { success: false, error: err.message };
   } finally {
     lock.releaseLock();
@@ -1469,27 +1499,27 @@ function clearAllBellScheduleDates(clientEmail) {
   try {
     lock.waitLock(30000);
   } catch (e) {
-    notifyAdminOfError("clearAllBellScheduleDates_lock", e);
+    notifyAdminOfError_("clearAllBellScheduleDates_lock", e);
     return { success: false, error: "The server is currently busy. Please try again." };
   }
 
   try {
-    var ss = getSS();
-    var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var ss = getSS_();
+    var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     assertPermission(user, "Settings");
 
-    var sheet = _getOrCreateDatesSheet(ss);
+    var sheet = getOrCreateDatesSheet_(ss);
     var lastRow = sheet.getLastRow();
     if (lastRow > 1) {
       sheet.getRange(2, 1, lastRow - 1, 3).clearContent();
     }
 
-    clearDatesCache();
-    logAuditAction("BELL_SCHEDULE_CLEARED", "All", "Cleared all bell schedule dates", clientEmail);
+    clearDatesCache_();
+    logAuditAction_("BELL_SCHEDULE_CLEARED", "All", "Cleared all bell schedule dates", clientEmail);
 
     return { success: true };
   } catch (err) {
-    notifyAdminOfError("clearAllBellScheduleDates", err);
+    notifyAdminOfError_("clearAllBellScheduleDates", err);
     return { success: false, error: err.message };
   } finally {
     lock.releaseLock();

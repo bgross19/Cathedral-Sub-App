@@ -22,7 +22,7 @@ function calculateIsUrgentByTime(absenceDateStr, timestamp, ss) {
     var currentLocalDate = new Date(parseInt(nowParts[0], 10), parseInt(nowParts[1], 10) - 1, parseInt(nowParts[2], 10), 12, 0, 0);
     var currentHour = parseInt(nowTzHourStr, 10);
 
-    var settings = getSettings(ss);
+    var settings = getSettings_(ss);
     var cutoffHour = parseInt(settings["Urgency Cutoff Time"] || "15", 10);
 
     var diffTime = absenceDate.getTime() - currentLocalDate.getTime();
@@ -70,19 +70,19 @@ function submitMultipleAbsenceRequests(requestsToSubmit, clientEmail) {
     lock.waitLock(30000);
     lockHeld = true;
   } catch (e) {
-    notifyAdminOfError("submitMultipleAbsenceRequests", e);
+    notifyAdminOfError_("submitMultipleAbsenceRequests", e);
     return { success: false, error: "The server is currently busy. Please try again in a few moments." };
   }
 
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var useV2Store = typeof hasV2AbsenceSheets === "function" && hasV2AbsenceSheets(ss);
-    var mainSheet = useV2Store ? null : getSheetOrThrow(ss, "Absence Requests");
+    var mainSheet = useV2Store ? null : getSheetOrThrow_(ss, "Absence Requests");
     var timestamp = new Date();
     var submitterEmail = getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined);
-    var submitterData = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
-    var rosterData = getRosterDataCached(ss);
-    var settings = getSettings(ss);
+    var submitterData = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var rosterData = getRosterDataCached_(ss);
+    var settings = getSettings_(ss);
     var appUrl = settings["App URL"] || DEFAULT_APP_URL;
     var reasons = [];
     try {
@@ -152,7 +152,7 @@ function submitMultipleAbsenceRequests(requestsToSubmit, clientEmail) {
 
     if (rowsToAppend.length > 0) {
       if (useV2Store) {
-        syncV2SheetsForAbsenceRows(ss, rowsToAppend, null, rosterData, null, settings);
+        syncV2SheetsForAbsenceRows_(ss, rowsToAppend, null, rosterData, null, settings);
       } else {
         var startRow = mainSheet.getLastRow() + 1;
         var periodsBatchRange = mainSheet.getRange(startRow, 5, rowsToAppend.length, 1);
@@ -172,7 +172,7 @@ function submitMultipleAbsenceRequests(requestsToSubmit, clientEmail) {
         var isMarkedUrgent = act.urgencyFormatted === 'Urgent (Less than 24 hr notice)';
         var isUrgentByTime = calculateIsUrgentByTime(fData.date, timestamp, ss);
         if (isMarkedUrgent || isUrgentByTime) {
-          sendUrgentCoverageEmail(ss, act.teacherName, fData, act.instructions);
+          sendUrgentCoverageEmail_(ss, act.teacherName, fData, act.instructions);
         }
 
         var hrRequired = false;
@@ -188,7 +188,7 @@ function submitMultipleAbsenceRequests(requestsToSubmit, clientEmail) {
         var displayPeriods = formatPeriodsListDisplay(fData.periods);
 
         if (hrRequired) {
-          if (!hrEmailsCache) hrEmailsCache = getEmailsByRole(ss, "hr");
+          if (!hrEmailsCache) hrEmailsCache = getEmailsByRole_(ss, "hr");
           for (var h = 0; h < hrEmailsCache.length; h++) {
             var hrSubject = act.teacherName + " " + fData.reason + " Absence Request";
             var hrBody = "An absence request has been submitted requiring attention.\n\n" +
@@ -207,12 +207,12 @@ function submitMultipleAbsenceRequests(requestsToSubmit, clientEmail) {
                              "</ul>" +
                              "<p><strong>Instructions:</strong> " + (act.instructions ? act.instructions : "None") + "</p>" +
                              "<p>Please log into the <a href='" + appUrl + "'>Cathedral Sub App</a> for more information.</p>";
-            enqueueEmail(hrEmailsCache[h], hrSubject, hrBody, { htmlBody: hrHtmlBody });
+            enqueueEmail_(hrEmailsCache[h], hrSubject, hrBody, { htmlBody: hrHtmlBody });
           }
         }
 
         if (principalRequired) {
-          if (!prinEmailsCache) prinEmailsCache = getEmailsByRole(ss, "principal");
+          if (!prinEmailsCache) prinEmailsCache = getEmailsByRole_(ss, "principal");
           for (var p = 0; p < prinEmailsCache.length; p++) {
             var prinSubject = act.teacherName + " " + fData.reason + " Absence Request";
             var prinBody = "An absence request has been submitted requiring attention.\n\n" +
@@ -231,7 +231,7 @@ function submitMultipleAbsenceRequests(requestsToSubmit, clientEmail) {
                                "</ul>" +
                                "<p><strong>Instructions:</strong> " + (act.instructions ? act.instructions : "None") + "</p>" +
                                "<p>Please log into the <a href='" + appUrl + "'>Cathedral Sub App</a> for more information.</p>";
-            enqueueEmail(prinEmailsCache[p], prinSubject, prinBody, { htmlBody: prinHtmlBody });
+            enqueueEmail_(prinEmailsCache[p], prinSubject, prinBody, { htmlBody: prinHtmlBody });
           }
         }
 
@@ -254,10 +254,10 @@ function submitMultipleAbsenceRequests(requestsToSubmit, clientEmail) {
                            "</ul>" +
                            "<p><strong>Instructions:</strong> " + (act.instructions ? act.instructions : "None") + "</p>" +
                            "<p><a href='" + appUrl + "'>Return to Cathedral Sub App</a></p>";
-        enqueueEmail(submitterEmail, confSubject, confBody, { htmlBody: confHtmlBody });
+        enqueueEmail_(submitterEmail, confSubject, confBody, { htmlBody: confHtmlBody });
       }
 
-      logAuditAction(
+      logAuditAction_(
         "ABSENCE_SUBMITTED_BATCH",
         postWriteActions.map(function(a) { return a.uniqueId; }).join(","),
         "Submitted " + rowsToAppend.length + " absence requests (" + postWriteActions.map(function(a) { return a.formData.date; }).join(", ") + ")",
@@ -273,7 +273,7 @@ function submitMultipleAbsenceRequests(requestsToSubmit, clientEmail) {
     }
     return { success: true, count: rowsToAppend.length };
   } catch (err) {
-    notifyAdminOfError("submitMultipleAbsenceRequests", err);
+    notifyAdminOfError_("submitMultipleAbsenceRequests", err);
     return { success: false, error: err.message };
   } finally {
     if (lockHeld) lock.releaseLock();
@@ -290,21 +290,21 @@ function submitAbsence(formData, clientEmail) {
     lock.waitLock(30000);
     lockHeld = true;
   } catch (e) {
-    notifyAdminOfError("submitAbsence", e);
+    notifyAdminOfError_("submitAbsence", e);
     return {
       success: false, error: "The server is currently busy. Please try again in a few moments." };
   }
 
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var useV2Store = typeof hasV2AbsenceSheets === "function" && hasV2AbsenceSheets(ss);
-    var mainSheet = useV2Store ? null : getSheetOrThrow(ss, "Absence Requests");
+    var mainSheet = useV2Store ? null : getSheetOrThrow_(ss, "Absence Requests");
     
     var timestamp = new Date();
     var submitterEmail = getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined);
-    var submitterData = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
-    var rosterData = getRosterDataCached(ss);
-    var settings = getSettings(ss);
+    var submitterData = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var rosterData = getRosterDataCached_(ss);
+    var settings = getSettings_(ss);
 
     var targetEmail = submitterEmail;
     var teacherName = submitterData.name;
@@ -347,7 +347,7 @@ function submitAbsence(formData, clientEmail) {
       "", "", "", "", "", "", "", "", "", "", "Active", subPlanUrl, "[]"
     ];
     if (useV2Store) {
-      syncV2SheetsForAbsenceRows(ss, [newRow], null, rosterData, null, settings);
+      syncV2SheetsForAbsenceRows_(ss, [newRow], null, rosterData, null, settings);
     } else {
       var nextRowIdx = mainSheet.getLastRow() + 1;
       var singlePeriodRange = mainSheet.getRange(nextRowIdx, 5, 1, 1);
@@ -367,7 +367,7 @@ function submitAbsence(formData, clientEmail) {
     var shouldSendUrgentEmail = isMarkedUrgent || isUrgentByTime;
 
     if (shouldSendUrgentEmail) {
-      sendUrgentCoverageEmail(ss, teacherName, formData, instructions);
+      sendUrgentCoverageEmail_(ss, teacherName, formData, instructions);
     }
     
     // Check Settings to see if HR or Principal needs to be notified
@@ -392,7 +392,7 @@ function submitAbsence(formData, clientEmail) {
     var displayPeriods = formatPeriodsListDisplay(formData.periods);
 
     if (hrRequired) {
-        var hrEmails = getEmailsByRole(ss, "hr");
+        var hrEmails = getEmailsByRole_(ss, "hr");
         for (var h = 0; h < hrEmails.length; h++) {
             var hrEmail = hrEmails[h];
             var hrSubject = teacherName + " " + formData.reason + " Absence Request";
@@ -414,12 +414,12 @@ function submitAbsence(formData, clientEmail) {
                              "<p><strong>Instructions:</strong> " + (instructions ? instructions : "None") + "</p>" +
                              "<p>Please log into the <a href='" + appUrl + "'>Cathedral Sub App</a> for more information.</p>";
 
-            enqueueEmail(hrEmail, hrSubject, hrBody, { htmlBody: hrHtmlBody });
+            enqueueEmail_(hrEmail, hrSubject, hrBody, { htmlBody: hrHtmlBody });
         }
     }
 
     if (principalRequired) {
-        var prinEmails = getEmailsByRole(ss, "principal");
+        var prinEmails = getEmailsByRole_(ss, "principal");
         for (var p = 0; p < prinEmails.length; p++) {
             var prinEmail = prinEmails[p];
             var prinSubject = teacherName + " " + formData.reason + " Absence Request";
@@ -441,11 +441,11 @@ function submitAbsence(formData, clientEmail) {
                                "<p><strong>Instructions:</strong> " + (instructions ? instructions : "None") + "</p>" +
                                "<p>Please log into the <a href='" + appUrl + "'>Cathedral Sub App</a> for more information.</p>";
 
-            enqueueEmail(prinEmail, prinSubject, prinBody, { htmlBody: prinHtmlBody });
+            enqueueEmail_(prinEmail, prinSubject, prinBody, { htmlBody: prinHtmlBody });
         }
     }
 
-    logAuditAction("ABSENCE_SUBMITTED", uniqueId, "Requested coverage for " + formData.date + " (Periods: " + formData.periods + ")");
+    logAuditAction_("ABSENCE_SUBMITTED", uniqueId, "Requested coverage for " + formData.date + " (Periods: " + formData.periods + ")");
     // SEND CONFIRMATION EMAIL TO SUBMITTER
 
     var confSubject = "New Absence Request Confirmation";
@@ -469,7 +469,7 @@ function submitAbsence(formData, clientEmail) {
                        "<p><strong>Instructions:</strong> " + (instructions ? instructions : "None") + "</p>" +
                        "<p><a href='" + appUrl + "'>Return to Cathedral Sub App</a></p>";
 
-    enqueueEmail(submitterEmail, confSubject, confBody, { htmlBody: confHtmlBody });
+    enqueueEmail_(submitterEmail, confSubject, confBody, { htmlBody: confHtmlBody });
 
         return {
       success: true };
@@ -491,21 +491,21 @@ function cancelMySubDuty(absenceId, period, clientEmail) {
     lock.waitLock(30000);
     lockHeld = true;
   } catch (e) {
-    notifyAdminOfError("cancelMySubDuty", e);
+    notifyAdminOfError_("cancelMySubDuty", e);
     return {
       success: false, error: "The server is currently busy. Please try again in a few moments." };
   }
 
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var useV2Store = typeof hasV2AbsenceSheets === "function" && hasV2AbsenceSheets(ss);
-    var sheet = useV2Store ? null : getSheetOrThrow(ss, "Absence Requests");
+    var sheet = useV2Store ? null : getSheetOrThrow_(ss, "Absence Requests");
 
     var userEmail = getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined).toLowerCase();
-    var userData = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var userData = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     var userName = String(userData.name).trim();
 
-    var data = useV2Store ? readAbsenceDataFromStore(ss) : sheet.getDataRange().getValues();
+    var data = useV2Store ? readAbsenceDataFromStore_(ss) : sheet.getDataRange().getValues();
     var targetUserName = userName.toLowerCase();
     for (var i = 1; i < data.length; i++) {
     if (!data[i]) continue;
@@ -514,17 +514,17 @@ function cancelMySubDuty(absenceId, period, clientEmail) {
         var assignedSub = String(data[i][subColumnIndex - 1] || "").trim();
 
         if (assignedSub.toLowerCase() === targetUserName) {
-          var coordinatorEmail = getCoordinatorEmail(ss);
+          var coordinatorEmail = getCoordinatorEmail_(ss);
 
-          var rosterData = getRosterDataCached(ss);
-          var settings = getSettings(ss);
+          var rosterData = getRosterDataCached_(ss);
+          var settings = getSettings_(ss);
           var nameLookup = buildNameLookup(rosterData);
           var scheduleLookup = null; // Deferred to email queue to save time
           var details = getAbsenceDetailsLocal(data[i], period, scheduleLookup, nameLookup);
 
           data[i][subColumnIndex - 1] = "";
           if (useV2Store) {
-            syncV2SheetsForAbsenceRows(ss, [data[i]], null, rosterData, null, settings);
+            syncV2SheetsForAbsenceRows_(ss, [data[i]], null, rosterData, null, settings);
           } else {
             sheet.getRange(i + 1, subColumnIndex).setValue("");
           }
@@ -532,11 +532,11 @@ function cancelMySubDuty(absenceId, period, clientEmail) {
             lock.releaseLock();
             lockHeld = false;
           }
-          logAuditAction("SUB_DUTY_CANCELLED", absenceId, "Cancelled coverage for period " + period, clientEmail);
+          logAuditAction_("SUB_DUTY_CANCELLED", absenceId, "Cancelled coverage for period " + period, clientEmail);
 
-          if (details && typeof syncSubDutyCalendarEvent === "function") {
+          if (details && typeof syncSubDutyCalendarEvent_ === "function") {
             try {
-              syncSubDutyCalendarEvent(userEmail, "Canceled", details, settings);
+              syncSubDutyCalendarEvent_(userEmail, "Canceled", details, settings);
             } catch (calErr) {
               console.warn("Calendar removal on cancelMySubDuty failed: " + calErr.message);
             }
@@ -565,7 +565,7 @@ function cancelMySubDuty(absenceId, period, clientEmail) {
                            "</ul>" +
                            "<p>This period is now UNFILLED. Please log into the <a href='" + appUrl + "'>Cathedral Sub App</a> to reassign a sub.</p>";
 
-            enqueueEmail(coordinatorEmail, subject, body, { cc: userEmail, htmlBody: htmlBody });
+            enqueueEmail_(coordinatorEmail, subject, body, { cc: userEmail, htmlBody: htmlBody });
           }
 
               return {
@@ -650,18 +650,18 @@ function cancelAbsence(absenceId, clientEmail) {
     lock.waitLock(30000);
     lockHeld = true;
   } catch (e) {
-    notifyAdminOfError("cancelAbsence", e);
+    notifyAdminOfError_("cancelAbsence", e);
     return {
       success: false, error: "The server is currently busy. Please try again in a few moments." };
   }
 
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var useV2Store = typeof hasV2AbsenceSheets === "function" && hasV2AbsenceSheets(ss);
-    var sheet = useV2Store ? null : getSheetOrThrow(ss, "Absence Requests");
+    var sheet = useV2Store ? null : getSheetOrThrow_(ss, "Absence Requests");
 
-    var rosterData = getRosterDataCached(ss);
-    var settings = getSettings(ss);
+    var rosterData = getRosterDataCached_(ss);
+    var settings = getSettings_(ss);
 
     var subEmailLookup = {};
     for (var r = 1; r < rosterData.length; r++) {
@@ -672,7 +672,7 @@ function cancelAbsence(absenceId, clientEmail) {
     var scheduleLookup = null; // Deferred to email queue to save time
     var nameLookup = buildNameLookup(rosterData);
 
-    var data = useV2Store ? readAbsenceDataFromStore(ss) : sheet.getDataRange().getValues();
+    var data = useV2Store ? readAbsenceDataFromStore_(ss) : sheet.getDataRange().getValues();
     var targetIndex = -1;
     for (var i = 1; i < data.length; i++) {
     if (!data[i]) continue;
@@ -688,13 +688,13 @@ function cancelAbsence(absenceId, clientEmail) {
       var teacherEmail = String(data[i][2]).toLowerCase();
 
       if (currentUserEmail !== teacherEmail) {
-        var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+        var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
         assertPermission(user, "Admin Dashboard", "Unauthorized to cancel this absence.");
       }
 
       data[i][19] = "Canceled";
       if (useV2Store) {
-        syncV2SheetsForAbsenceRows(ss, [data[i]], null, rosterData, null, settings);
+        syncV2SheetsForAbsenceRows_(ss, [data[i]], null, rosterData, null, settings);
       } else {
         sheet.getRange(i + 1, 20).setValue("Canceled");
       }
@@ -702,7 +702,7 @@ function cancelAbsence(absenceId, clientEmail) {
         lock.releaseLock();
         lockHeld = false;
       }
-      logAuditAction("ABSENCE_CANCELLED", absenceId, "Cancelled entire absence request", clientEmail);
+      logAuditAction_("ABSENCE_CANCELLED", absenceId, "Cancelled entire absence request", clientEmail);
 
       var allPeriods = ['1', '2', '3', '4', '5', '6', '7', '8', '0', '10'];
       for (var pIdx = 0; pIdx < allPeriods.length; pIdx++) {
@@ -713,7 +713,7 @@ function cancelAbsence(absenceId, clientEmail) {
           var email = subEmailLookup[subName];
           if (email) {
             var details = getAbsenceDetailsLocal(data[i], p, scheduleLookup, nameLookup);
-            if (details) sendSubNotification(email, "Canceled", details);
+            if (details) sendSubNotification_(email, "Canceled", details);
           }
         }
       }
@@ -746,7 +746,7 @@ function cancelAbsence(absenceId, clientEmail) {
 
       var teacherEmailOpts = { htmlBody: teacherHtml };
       if (typeof isAbsenceWithin48Hours_ === "function" && isAbsenceWithin48Hours_(rawDate, data[i][4], null, ss)) {
-        var coordinatorEmails = getEmailsByRole(ss, "sub coordinator");
+        var coordinatorEmails = getEmailsByRole_(ss, "sub coordinator");
         var filteredCoords = [];
         for (var cIdx = 0; cIdx < coordinatorEmails.length; cIdx++) {
           var ce = String(coordinatorEmails[cIdx] || "").trim();
@@ -759,7 +759,7 @@ function cancelAbsence(absenceId, clientEmail) {
         }
       }
 
-      enqueueEmail(teacherEmail, teacherSubject, teacherBody, teacherEmailOpts);
+      enqueueEmail_(teacherEmail, teacherSubject, teacherBody, teacherEmailOpts);
 
           return {
       success: true };
@@ -787,18 +787,18 @@ function updateAbsence(absenceId, formData, clientEmail) {
     lock.waitLock(30000);
     lockHeld = true;
   } catch (e) {
-    notifyAdminOfError("updateAbsence", e);
+    notifyAdminOfError_("updateAbsence", e);
     return {
       success: false, error: "The server is currently busy. Please try again in a few moments." };
   }
 
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var useV2Store = typeof hasV2AbsenceSheets === "function" && hasV2AbsenceSheets(ss);
-    var sheet = useV2Store ? null : getSheetOrThrow(ss, "Absence Requests");
+    var sheet = useV2Store ? null : getSheetOrThrow_(ss, "Absence Requests");
 
-    var rosterData = getRosterDataCached(ss);
-    var settings = getSettings(ss);
+    var rosterData = getRosterDataCached_(ss);
+    var settings = getSettings_(ss);
 
     var subEmailLookup = {};
     for (var r = 1; r < rosterData.length; r++) {
@@ -809,7 +809,7 @@ function updateAbsence(absenceId, formData, clientEmail) {
     var scheduleLookup = null; // Deferred to email queue to save time
     var nameLookup = buildNameLookup(rosterData);
 
-    var data = useV2Store ? readAbsenceDataFromStore(ss) : sheet.getDataRange().getValues();
+    var data = useV2Store ? readAbsenceDataFromStore_(ss) : sheet.getDataRange().getValues();
     var targetIndex = -1;
     for (var i = 1; i < data.length; i++) {
     if (!data[i]) continue;
@@ -825,7 +825,7 @@ function updateAbsence(absenceId, formData, clientEmail) {
       var teacherEmail = String(data[i][2]).toLowerCase();
 
       if (currentUserEmail !== teacherEmail) {
-        var user = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+        var user = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
         assertPermission(user, "Admin Dashboard", "Unauthorized to modify this absence.");
       }
 
@@ -872,7 +872,7 @@ function updateAbsence(absenceId, formData, clientEmail) {
                if (cancelDetails) {
                   var parsedOldCancelDate = typeof parseLocalDateSafe === "function" ? parseLocalDateSafe(oldDateRaw) : new Date(oldDateRaw);
                   cancelDetails.date = Utilities.formatDate(parsedOldCancelDate, Session.getScriptTimeZone(), "MMM d, yyyy");
-                  sendSubNotification(email, "Canceled", cancelDetails);
+                  sendSubNotification_(email, "Canceled", cancelDetails);
                }
                subClearUpdates.push(subIndex);
              } else {
@@ -892,7 +892,7 @@ function updateAbsence(absenceId, formData, clientEmail) {
                   if(modDetails) {
                     modDetails.instructions = instructions;
                     modDetails.subPlanUrl = newSubPlanUrl;
-                    sendSubNotification(email, "Modified", modDetails);
+                    sendSubNotification_(email, "Modified", modDetails);
                   }
                }
              }
@@ -930,7 +930,7 @@ function updateAbsence(absenceId, formData, clientEmail) {
         data[i][20] = newSubPlanUrl;
       }
       if (useV2Store) {
-        syncV2SheetsForAbsenceRows(ss, [data[i]], null, rosterData, null, settings);
+        syncV2SheetsForAbsenceRows_(ss, [data[i]], null, rosterData, null, settings);
       } else {
         // Single API call to update both the basic info and all sub clearing at once
         var updatePeriodRange = sheet.getRange(i + 1, 5, 1, 1);
@@ -946,7 +946,7 @@ function updateAbsence(absenceId, formData, clientEmail) {
         lock.releaseLock();
         lockHeld = false;
       }
-      logAuditAction("ABSENCE_UPDATED", absenceId, "Updated absence details (Date: " + formData.date + ", Periods: " + formData.periods + ")", clientEmail);
+      logAuditAction_("ABSENCE_UPDATED", absenceId, "Updated absence details (Date: " + formData.date + ", Periods: " + formData.periods + ")", clientEmail);
 
 
       var rawDate = data[i][3];
@@ -977,7 +977,7 @@ function updateAbsence(absenceId, formData, clientEmail) {
                         "<li><strong>Duration:</strong> " + formData.duration + "</li></ul>" +
                         "<p>If you have questions, please contact the sub coordinator.</p>";
 
-      enqueueEmail(teacherEmail, teacherSubject, teacherBody, {htmlBody: teacherHtml});
+      enqueueEmail_(teacherEmail, teacherSubject, teacherBody, {htmlBody: teacherHtml});
 
           return {
       success: true };
@@ -1004,18 +1004,18 @@ var _cachedNameLookup = null;
 var _cachedScheduleLookup = null;
 
 function getAbsenceDetails(absenceId, period, optionalData, clientEmail) {
-  var ss = getSS();
+  var ss = getSS_();
   var data;
 
   if (optionalData && Array.isArray(optionalData) && optionalData.length > 0) {
     data = optionalData;
   } else {
-    data = readAbsenceDataFromStore(ss);
+    data = readAbsenceDataFromStore_(ss);
     if (!data || data.length === 0) return null;
   }
 
   if (!_cachedNameLookup) {
-    var rosterData = getRosterDataCached(ss);
+    var rosterData = getRosterDataCached_(ss);
     if (rosterData && rosterData.length > 0) {
       _cachedNameLookup = buildNameLookup(rosterData);
     } else {
@@ -1024,8 +1024,8 @@ function getAbsenceDetails(absenceId, period, optionalData, clientEmail) {
   }
 
   if (!_cachedScheduleLookup) {
-    var v2Compat = (typeof readV2AbsenceDataCompat === "function") ? readV2AbsenceDataCompat(ss) : null;
-    var scheduleData = getMasterScheduleData();
+    var v2Compat = (typeof readV2AbsenceDataCompat_ === "function") ? readV2AbsenceDataCompat_(ss) : null;
+    var scheduleData = getMasterScheduleData_();
     if (scheduleData.length > 0) {
       _cachedScheduleLookup = buildScheduleLookup(scheduleData);
     } else {
@@ -1062,18 +1062,18 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
     lock.waitLock(30000);
     lockHeld = true;
   } catch (e) {
-    notifyAdminOfError("assignSubToPeriod", e);
+    notifyAdminOfError_("assignSubToPeriod", e);
     return {
       success: false, error: "The server is currently busy. Please try again in a few moments." };
   }
 
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var useV2Store = typeof hasV2AbsenceSheets === "function" && hasV2AbsenceSheets(ss);
-    var sheet = useV2Store ? null : getSheetOrThrow(ss, "Absence Requests");
-    var callerUser = getUserData(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
+    var sheet = useV2Store ? null : getSheetOrThrow_(ss, "Absence Requests");
+    var callerUser = getUserData_(ss, typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     var callerRoleLower = String(callerUser.role || "").toLowerCase().trim();
-    var settingsForPerm = getSettings(ss);
+    var settingsForPerm = getSettings_(ss);
     var rolePermsStr = settingsForPerm["RolePermissions"] || "{}";
     var canManageAllSubs = (
       callerRoleLower === "admin" ||
@@ -1082,7 +1082,7 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
       hasPermission(callerRoleLower, "Today at a Glance", rolePermsStr)
     );
 
-    var rosterData = getRosterDataCached(ss);
+    var rosterData = getRosterDataCached_(ss);
 
     var subEmailLookup = {};
     for (var r = 1; r < rosterData.length; r++) {
@@ -1094,7 +1094,7 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
     var nameLookup = buildNameLookup(rosterData);
 
     // Re-read data under lock
-    var data = useV2Store ? readAbsenceDataFromStore(ss) : sheet.getDataRange().getValues();
+    var data = useV2Store ? readAbsenceDataFromStore_(ss) : sheet.getDataRange().getValues();
 
     var targetIndex = -1;
     for (var i = 1; i < data.length; i++) {
@@ -1162,7 +1162,7 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
 
            if (isSubstitute) {
              // For substitutes, check SubstituteAvailability sheet
-             var allSubAvail = getAllSubstituteAvailability();
+             var allSubAvail = getAllSubstituteAvailability_();
              var subAvail = allSubAvail[newSubEmail] || {};
              var availStatus = subAvail[targetDateStr] || "Not Available";
 
@@ -1173,7 +1173,7 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
              // Fetch day color from cached Dates lookup
              var dayColor = "Green"; // default
              try {
-               var cachedDateColors = getDateColorsCached(ss);
+               var cachedDateColors = getDateColorsCached_(ss);
                if (cachedDateColors && cachedDateColors[targetDateStr]) {
                  dayColor = String(cachedDateColors[targetDateStr]).trim();
                }
@@ -1229,7 +1229,7 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
              }
 
              if (!foundRosterSchedule) {
-               var scheduleData = getMasterScheduleData();
+               var scheduleData = getMasterScheduleData_();
                if (scheduleData && scheduleData.length > 0) {
                  var headers = scheduleData[0];
                  var emailIdx = headers.indexOf("EMAIL_ADDR");
@@ -1324,14 +1324,14 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
          if (existingEmail) {
             let scheduleLookup = null; // Deferred to email queue to save time
             let details = getAbsenceDetailsLocal(data[i], period, scheduleLookup, nameLookup);
-            sendSubNotification(existingEmail, 'Canceled', details);
+            sendSubNotification_(existingEmail, 'Canceled', details);
          }
       }
 
       // Write the subname
       data[i][subColumnIndex - 1] = newSub;
       if (useV2Store) {
-        syncV2SheetsForAbsenceRows(ss, [data[i]], null, rosterData, null, settingsForPerm);
+        syncV2SheetsForAbsenceRows_(ss, [data[i]], null, rosterData, null, settingsForPerm);
       } else {
         sheet.getRange(i + 1, subColumnIndex).setValue(newSub);
       }
@@ -1339,7 +1339,7 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
         lock.releaseLock();
         lockHeld = false;
       }
-      logAuditAction("SUB_ASSIGNED", absenceId, "Assigned " + (newSub || "NO ONE") + " to period " + period, clientEmail);
+      logAuditAction_("SUB_ASSIGNED", absenceId, "Assigned " + (newSub || "NO ONE") + " to period " + period, clientEmail);
 
       // Notify new sub if there is one
       if (newSub && newSub !== "No Sub Needed") {
@@ -1347,7 +1347,7 @@ function assignSubToPeriod(absenceId, period, subName, forceOverride, clientEmai
          if (newEmail) {
             let scheduleLookup = null; // Deferred to email queue to save time
             let details = getAbsenceDetailsLocal(data[i], period, scheduleLookup, nameLookup);
-            sendSubNotification(newEmail, 'Assigned', details);
+            sendSubNotification_(newEmail, 'Assigned', details);
          }
       }
 
@@ -1374,19 +1374,19 @@ function saveSubFeedback(absenceId, period, rating, note, clientEmail) {
     lock.waitLock(30000);
     lockHeld = true;
   } catch (e) {
-    notifyAdminOfError("saveSubFeedback", e);
+    notifyAdminOfError_("saveSubFeedback", e);
     return { success: false, error: "The server is currently busy. Please try again in a few moments." };
   }
 
   try {
-    var ss = getSS();
+    var ss = getSS_();
     var useV2Store = typeof hasV2AbsenceSheets === "function" && hasV2AbsenceSheets(ss);
-    var sheet = useV2Store ? null : getSheetOrThrow(ss, "Absence Requests");
+    var sheet = useV2Store ? null : getSheetOrThrow_(ss, "Absence Requests");
 
     var email = getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined);
     var targetEmail = String(email).toLowerCase();
 
-    var rosterSheet = getSheetOrThrow(ss, "Staff Roster");
+    var rosterSheet = getSheetOrThrow_(ss, "Staff Roster");
     var rosterData = rosterSheet ? rosterSheet.getDataRange().getValues() : [];
 
     var subName = "Unknown Sub";
@@ -1397,7 +1397,7 @@ function saveSubFeedback(absenceId, period, rating, note, clientEmail) {
        }
     }
 
-    var data = useV2Store ? readAbsenceDataFromStore(ss) : sheet.getDataRange().getValues();
+    var data = useV2Store ? readAbsenceDataFromStore_(ss) : sheet.getDataRange().getValues();
     var targetIndex = -1;
     for (var i = 1; i < data.length; i++) {
     if (!data[i]) continue;
@@ -1448,7 +1448,7 @@ function saveSubFeedback(absenceId, period, rating, note, clientEmail) {
        row[20] = "";
     }
     if (useV2Store) {
-      syncV2SheetsForAbsenceRows(ss, [row], null, rosterData);
+      syncV2SheetsForAbsenceRows_(ss, [row], null, rosterData);
     } else {
       sheet.getRange(targetIndex + 1, 22).setValue(JSON.stringify(subFeedbackParsed));
       if (row.length > 20 && row[20] === "") {
@@ -1492,14 +1492,14 @@ function saveSubFeedback(absenceId, period, rating, note, clientEmail) {
     bodyHtml += "<li><strong>Notes:</strong> " + (note || "<em>No notes provided</em>") + "</li>";
     bodyHtml += "</ul><p>Thank you!</p>";
 
-    enqueueEmail(teacherEmail, subject, bodyText, {htmlBody: bodyHtml});
+    enqueueEmail_(teacherEmail, subject, bodyText, {htmlBody: bodyHtml});
 
-    logAuditAction("SUB_FEEDBACK_SAVED", absenceId, "Saved Sub Feedback - Period: " + period + ", Rating: " + rating);
+    logAuditAction_("SUB_FEEDBACK_SAVED", absenceId, "Saved Sub Feedback - Period: " + period + ", Rating: " + rating);
 
     return { success: true };
 
   } catch (err) {
-    notifyAdminOfError("saveSubFeedback", err);
+    notifyAdminOfError_("saveSubFeedback", err);
     return { success: false, error: err.message };
   } finally {
     if (lockHeld) lock.releaseLock();
