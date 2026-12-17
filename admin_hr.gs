@@ -71,6 +71,7 @@ function getSettings(ss) {
     "Urgency Cutoff Time": "15",
     "Unfilled Coverage Reminder Lead Time (Minutes)": "15",
     "Term ID": "3601",
+    "Semester 2 Start Date": "",
     "Auto Sync Google Calendar": "true",
     "Period Bell Times": JSON.stringify(typeof DEFAULT_PERIOD_BELL_TIMES !== "undefined" ? DEFAULT_PERIOD_BELL_TIMES : {}),
     "Green Day Pay Rate": "10",
@@ -1007,7 +1008,7 @@ function approvePayPeriod(periodNumber, rangeString, csvString, clientEmail) {
        return { success: true, reapproved: wasAlreadyApproved, rowsWritten: writtenRows, message: "Pay period " + actionWord + " and written to Payroll sheet, but no HR or Sub Coordinator emails found to notify." };
     }
 
-    var subject = "Pay Period " + periodNumber + " with the date range " + actionWord;
+    var subject = "Pay Period " + periodNumber + " (" + rangeString + ") " + actionWord;
     var body = actorName + " has " + actionWord + " the payroll for the subs for Pay Period " + periodNumber + " (" + rangeString + "). The summary has been recorded to the Payroll sheet. Please reach out with any questions.";
 
     var blob = Utilities.newBlob(csvString, MimeType.CSV, "Pay_Period_" + periodNumber + ".csv");

@@ -1461,6 +1461,45 @@ function resolveTermIdForDate(dateStr, optionalSettings) {
 }
 
 /**
+ * Merges period lists from a teacher's SCHEDULE_BY_TERM map for targetTermId
+ * together with any full-year term periods (e.g. "3603" + "3600").
+ * Returns a deduplicated, sorted array of normalized join periods, or null if
+ * neither targetTermId nor fullYearTerm exists in byTermMap.
+ */
+function mergeSchedulePeriodsForTerm(byTermMap, targetTermId) {
+  if (!byTermMap || typeof byTermMap !== "object") return null;
+  var cleanTarget = String(targetTermId || "").trim();
+  var termNum = parseInt(cleanTarget, 10);
+  var fullYearTerm = (!isNaN(termNum) && termNum >= 100)
+    ? String(Math.floor(termNum / 100) * 100)
+    : "";
+  var hasTarget = Boolean(cleanTarget && Array.isArray(byTermMap[cleanTarget]));
+  var hasFullYear = Boolean(fullYearTerm && fullYearTerm !== cleanTarget && Array.isArray(byTermMap[fullYearTerm]));
+  if (!hasTarget && !hasFullYear) return null;
+  var merged = [];
+  var seen = {};
+  var addList = function(list) {
+    if (!Array.isArray(list)) return;
+    for (var i = 0; i < list.length; i++) {
+      var p = (typeof getScheduleJoinPeriod === "function") ? getScheduleJoinPeriod(list[i]) : String(list[i] || "").trim();
+      if (p && !seen[p]) {
+        seen[p] = true;
+        merged.push(p);
+      }
+    }
+  };
+  if (hasTarget) addList(byTermMap[cleanTarget]);
+  if (hasFullYear) addList(byTermMap[fullYearTerm]);
+  merged.sort(function(a, b) {
+    var nA = parseInt(a, 10);
+    var nB = parseInt(b, 10);
+    if (!isNaN(nA) && !isNaN(nB)) return nA - nB;
+    return a < b ? -1 : (a > b ? 1 : 0);
+  });
+  return merged;
+}
+
+/**
  * Parses a staff member's raw Duty string into separate Semester 1 (s1) and Semester 2 (s2) period arrays.
  * Plain legacy strings without semester prefixes (e.g. "2" or "1, 5") apply to both S1 and S2.
  */

@@ -22,44 +22,57 @@ function getSubstituteAvailability(email) {
 
 function saveSubstituteAvailability(dateStr, status, clientEmail) {
   var email = getActiveUserEmail(typeof clientEmail !== 'undefined' ? clientEmail : undefined);
-  var targetEmail = String(email).toLowerCase();
-  var ss = getSS();
-  var subAvailSheet = ss.getSheetByName("SubstituteAvailability");
-
-  if (!subAvailSheet) {
-    throw new Error("SubstituteAvailability sheet not found.");
+  var targetEmail = String(email || "").trim().toLowerCase();
+  if (!targetEmail) {
+    throw new Error("Unauthorized: Please sign in to update substitute availability.");
   }
 
-  var data = subAvailSheet.getDataRange().getValues();
-  var matchingRows = [];
+  var lock = (typeof LockService !== "undefined" && LockService && typeof LockService.getScriptLock === "function")
+    ? LockService.getScriptLock()
+    : null;
+  if (lock) lock.waitLock(30000);
 
-  for (var i = 1; i < data.length; i++) {
-  if (!data[i]) continue;
+  try {
+    var ss = getSS();
+    var subAvailSheet = ss.getSheetByName("SubstituteAvailability");
+
+    if (!subAvailSheet) {
+      throw new Error("SubstituteAvailability sheet not found.");
+    }
+
+    var data = subAvailSheet.getDataRange().getValues();
+    var matchingRows = [];
+
+    for (var i = 1; i < data.length; i++) {
+      if (!data[i]) continue;
       var cellVal = data[i][1];
-    var rowDateStr = (cellVal instanceof Date) ? _formatDateToYYYYMMDD(cellVal) : String(cellVal).trim();
-    if (String(data[i][0]).toLowerCase() === targetEmail && rowDateStr === dateStr) {
-      matchingRows.push(i + 1); // 1-based index for sheets
+      var rowDateStr = (cellVal instanceof Date) ? _formatDateToYYYYMMDD(cellVal) : String(cellVal).trim();
+      if (String(data[i][0]).toLowerCase() === targetEmail && rowDateStr === dateStr) {
+        matchingRows.push(i + 1); // 1-based index for sheets
+      }
     }
+
+    var normStatus = String(status || "").trim();
+    var isNotAvailable = !normStatus || normStatus.toLowerCase() === "not available";
+
+    if (isNotAvailable) {
+      for (var d = matchingRows.length - 1; d >= 0; d--) {
+        subAvailSheet.deleteRow(matchingRows[d]);
+      }
+    } else if (matchingRows.length > 0) {
+      subAvailSheet.getRange(matchingRows[0], 3).setValue(normStatus);
+
+      // Delete any subsequent duplicate rows (iterate backwards to avoid shifting issues)
+      for (var j = matchingRows.length - 1; j > 0; j--) {
+        subAvailSheet.deleteRow(matchingRows[j]);
+      }
+    } else {
+      subAvailSheet.appendRow([targetEmail, dateStr, normStatus]);
+    }
+    clearSubAvailabilityCache();
+  } finally {
+    if (lock) lock.releaseLock();
   }
-
-  var normStatus = String(status || "").trim();
-  var isNotAvailable = !normStatus || normStatus.toLowerCase() === "not available";
-
-  if (isNotAvailable) {
-    for (var d = matchingRows.length - 1; d >= 0; d--) {
-      subAvailSheet.deleteRow(matchingRows[d]);
-    }
-  } else if (matchingRows.length > 0) {
-    subAvailSheet.getRange(matchingRows[0], 3).setValue(normStatus);
-
-    // Delete any subsequent duplicate rows (iterate backwards to avoid shifting issues)
-    for (var j = matchingRows.length - 1; j > 0; j--) {
-      subAvailSheet.deleteRow(matchingRows[j]);
-    }
-  } else {
-    subAvailSheet.appendRow([targetEmail, dateStr, normStatus]);
-  }
-  clearSubAvailabilityCache();
 }
 
 function getAllSubstituteAvailability() {
@@ -153,43 +166,52 @@ function saveSubstituteAvailabilityAdmin(subName, dateStr, status, clientEmail) 
     throw new Error("Could not find substitute email for name: " + subName);
   }
 
-  var ss = getSS();
-  var subAvailSheet = ss.getSheetByName("SubstituteAvailability");
+  var lock = (typeof LockService !== "undefined" && LockService && typeof LockService.getScriptLock === "function")
+    ? LockService.getScriptLock()
+    : null;
+  if (lock) lock.waitLock(30000);
 
-  if (!subAvailSheet) {
-    throw new Error("SubstituteAvailability sheet not found.");
-  }
+  try {
+    var ss = getSS();
+    var subAvailSheet = ss.getSheetByName("SubstituteAvailability");
 
-  var data = subAvailSheet.getDataRange().getValues();
-  var matchingRows = [];
-
-  for (var i = 1; i < data.length; i++) {
-    if (!data[i]) continue;
-    var cellVal = data[i][1];
-    var rowDateStr = (cellVal instanceof Date) ? _formatDateToYYYYMMDD(cellVal) : String(cellVal).trim();
-    if (String(data[i][0]).toLowerCase() === targetEmail && rowDateStr === dateStr) {
-      matchingRows.push(i + 1); // 1-based index for sheets
+    if (!subAvailSheet) {
+      throw new Error("SubstituteAvailability sheet not found.");
     }
-  }
 
-  var normStatus = String(status || "").trim();
-  var isNotAvailable = !normStatus || normStatus.toLowerCase() === "not available";
+    var data = subAvailSheet.getDataRange().getValues();
+    var matchingRows = [];
 
-  if (isNotAvailable) {
-    for (var d = matchingRows.length - 1; d >= 0; d--) {
-      subAvailSheet.deleteRow(matchingRows[d]);
+    for (var i = 1; i < data.length; i++) {
+      if (!data[i]) continue;
+      var cellVal = data[i][1];
+      var rowDateStr = (cellVal instanceof Date) ? _formatDateToYYYYMMDD(cellVal) : String(cellVal).trim();
+      if (String(data[i][0]).toLowerCase() === targetEmail && rowDateStr === dateStr) {
+        matchingRows.push(i + 1); // 1-based index for sheets
+      }
     }
-  } else if (matchingRows.length > 0) {
-    subAvailSheet.getRange(matchingRows[0], 3).setValue(normStatus);
 
-    // Delete any subsequent duplicate rows (iterate backwards to avoid shifting issues)
-    for (var j = matchingRows.length - 1; j > 0; j--) {
-      subAvailSheet.deleteRow(matchingRows[j]);
+    var normStatus = String(status || "").trim();
+    var isNotAvailable = !normStatus || normStatus.toLowerCase() === "not available";
+
+    if (isNotAvailable) {
+      for (var d = matchingRows.length - 1; d >= 0; d--) {
+        subAvailSheet.deleteRow(matchingRows[d]);
+      }
+    } else if (matchingRows.length > 0) {
+      subAvailSheet.getRange(matchingRows[0], 3).setValue(normStatus);
+
+      // Delete any subsequent duplicate rows (iterate backwards to avoid shifting issues)
+      for (var j = matchingRows.length - 1; j > 0; j--) {
+        subAvailSheet.deleteRow(matchingRows[j]);
+      }
+    } else {
+      subAvailSheet.appendRow([targetEmail, dateStr, normStatus]);
     }
-  } else {
-    subAvailSheet.appendRow([targetEmail, dateStr, normStatus]);
+    clearSubAvailabilityCache();
+  } finally {
+    if (lock) lock.releaseLock();
   }
-  clearSubAvailabilityCache();
 }
 
 /**

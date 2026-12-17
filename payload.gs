@@ -141,10 +141,13 @@ function getInitialPayload(clientEmail, requestedComponents) {
           }
           rosterSchedulesByTermByEmail[rEmail] = byTermMap;
 
-          // Resolve active-term schedule first from byTermMap[activeTermId], falling back to TEACHING_PERIODS column
+          // Resolve active-term schedule first from byTermMap[activeTermId] + full-year term, falling back to TEACHING_PERIODS column
           var activeList = [];
-          if (byTermMap[activeTermId] && Array.isArray(byTermMap[activeTermId])) {
-            activeList = byTermMap[activeTermId].slice();
+          var mergedActive = (typeof mergeSchedulePeriodsForTerm === "function")
+            ? mergeSchedulePeriodsForTerm(byTermMap, activeTermId)
+            : null;
+          if (mergedActive !== null) {
+            activeList = mergedActive;
           } else if (rawTeachingPeriods) {
             activeList = String(rawTeachingPeriods).replace(/^'/, "").split(",").map(function(p) { return getScheduleJoinPeriod(p.trim()); }).filter(function(p) { return p !== ""; });
           }
