@@ -162,6 +162,7 @@
 
       function renderMySubDuties(duties) {
             mySubDutiesData = duties;
+            if (typeof refreshHomeKpiStripFromState === 'function') refreshHomeKpiStripFromState();
             const container = document.getElementById('mySubDuties');
             const badge = document.getElementById('badgeMySubDutiesCount');
             const count = Array.isArray(duties) ? duties.length : 0;
@@ -370,6 +371,7 @@
 
       function renderMyAbsences(absences) {
             myAbsencesData = absences;
+            if (typeof refreshHomeKpiStripFromState === 'function') refreshHomeKpiStripFromState();
             const container = document.getElementById('myAbsences');
             const badge = document.getElementById('badgeMyAbsencesCount');
             const count = Array.isArray(absences) ? absences.length : 0;
