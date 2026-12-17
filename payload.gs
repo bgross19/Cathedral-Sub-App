@@ -522,6 +522,7 @@ function getInitialPayload(clientEmail, requestedComponents) {
         var rawRosterTeacherName = nameLookup[rowTeacherEmail] || rowTeacherEmail;
         var pdsTokens = periodsStrRaw.split(',').map(function(p) { return p.trim(); });
         var hrAssignedSubs = wantHrData ? [] : null;
+        var hrUnassignedPeriods = wantHrData ? [] : null;
 
         for (var pdsIdx = 0; pdsIdx < pdsTokens.length; pdsIdx++) {
           var rawPd = pdsTokens[pdsIdx];
@@ -553,9 +554,13 @@ function getInitialPayload(clientEmail, requestedComponents) {
             });
           }
 
-          if (wantHrData && assignedSubVal !== "") {
-            var hrCourseStr = adSchedInfo ? String(adSchedInfo.course) : "No Class Assigned";
-            hrAssignedSubs.push({ name: assignedSubVal, period: String(rawPd), course: hrCourseStr });
+          if (wantHrData) {
+            if (!assignedSubVal || assignedSubVal.toLowerCase() === "not yet assigned") {
+              hrUnassignedPeriods.push(String(normPd));
+            } else {
+              var hrCourseStr = adSchedInfo ? String(adSchedInfo.course) : "No Class Assigned";
+              hrAssignedSubs.push({ name: assignedSubVal, period: String(rawPd), course: hrCourseStr });
+            }
           }
         }
 
@@ -566,7 +571,8 @@ function getInitialPayload(clientEmail, requestedComponents) {
             teacherName: String(rawRosterTeacherName || ""),
             reason: reason.trim(),
             duration: duration.trim(),
-            assignedSubs: hrAssignedSubs
+            assignedSubs: hrAssignedSubs,
+            unassignedPeriods: hrUnassignedPeriods
           });
         }
       }

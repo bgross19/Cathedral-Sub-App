@@ -906,6 +906,27 @@ function runTests() {
         }
       };
 
+      var mockAdminSettingsRows = [
+        ["Setting Name", "Setting Value"],
+        ["Term ID", "3601"]
+      ];
+      var mockAdminSettingsSheet = {
+        getDataRange: function() { return { getValues: function() { return mockAdminSettingsRows; } }; },
+        getLastRow: function() { return mockAdminSettingsRows.length; },
+        getRange: function(r, c, numR, numC) {
+          return {
+            setValues: function(vals) {
+              for (var ri = 0; ri < vals.length; ri++) {
+                while (mockAdminSettingsRows.length < r + ri) mockAdminSettingsRows.push([]);
+                for (var ci = 0; ci < vals[ri].length; ci++) {
+                  mockAdminSettingsRows[r + ri - 1][c + ci - 1] = vals[ri][ci];
+                }
+              }
+            }
+          };
+        }
+      };
+
       _globalRosterCache = null;
       _globalDatesCache = null;
 
@@ -915,6 +936,7 @@ function runTests() {
             if (name === "Dates") return mockDatesSheet;
             if (name === "Email Queue") return mockEmailQueueSheet;
             if (name === "Staff Roster") return mockRosterSheet;
+            if (name === "Settings") return mockAdminSettingsSheet;
             return null;
           }
         };
@@ -2430,6 +2452,125 @@ function runTests() {
       if (origSpreadsheetApp !== undefined) global.SpreadsheetApp = origSpreadsheetApp;
       if (origScriptApp !== undefined) global.ScriptApp = origScriptApp;
       if (origMailApp !== undefined) global.MailApp = origMailApp;
+    });
+  });
+
+  describe("PR 4: HR Pre-Flight Payload & Clean Partial Wiring", function() {
+    it("populates hrData unassignedPeriods accurately and routes getMasterScheduleData_ through getSS_", function() {
+      resetMocks();
+
+      var origGetSS = getSS_;
+      var origGetSettings = getSettings_;
+      var origSession = typeof Session !== 'undefined' ? Session : undefined;
+      var origCacheService = typeof CacheService !== 'undefined' ? CacheService : undefined;
+      var origUtilities = typeof Utilities !== 'undefined' ? Utilities : undefined;
+
+      global.Session = {
+        getActiveUser: function() { return { getEmail: function() { return "hr@gocathedral.com"; } }; },
+        getScriptTimeZone: function() { return "America/Indiana/Indianapolis"; }
+      };
+      global.CacheService = {
+        getScriptCache: function() {
+          return { get: function() { return null; }, put: function() {}, remove: function() {} };
+        }
+      };
+      global.Utilities = {
+        formatDate: function(d) {
+          var yyyy = d.getFullYear();
+          var mm = ("0" + (d.getMonth() + 1)).slice(-2);
+          var dd = ("0" + d.getDate()).slice(-2);
+          return yyyy + "-" + mm + "-" + dd;
+        }
+      };
+      getSettings_ = function() {
+        return { "Term ID": "3601", "RolePermissions": "{}" };
+      };
+
+      var absHeaders = [
+        "ID", "Timestamp", "Email", "Date", "Periods", "Reason", "Duration",
+        "Urgency", "Instructions", "Period 1 Sub", "Period 2 Sub", "Period 3 Sub",
+        "Period 4 Sub", "Period 5 Sub", "Period 6 Sub", "Period 7 Sub", "Period 8 Sub",
+        "Period 0 Sub", "Advisory Sub", "Status", "Sub Plan URL", "Sub Feedback"
+      ];
+      var mockSheets = {
+        "Staff Roster": {
+          getDataRange: function() {
+            return {
+              getValues: function() {
+                return [
+                  ["Name", "Email", "Role", "Duty", "Dept", "Homebase", "Building", "ID", "TN", "Phone", "TEACHING_PERIODS", "SCHEDULE_BY_TERM"],
+                  ["HR, User", "hr@gocathedral.com", "HR", "", "", "", "", "", "", "", "", ""],
+                  ["Absent, Teacher", "absent@gocathedral.com", "Teacher", "", "Math", "", "", "", "", "", "'1, 2, 3", '{"3601":["1","2","3"]}']
+                ];
+              }
+            };
+          }
+        },
+        "Absence Requests": {
+          getDataRange: function() {
+            return {
+              getValues: function() {
+                return [
+                  absHeaders,
+                  [
+                    "hr-pf-1", "2026-11-10 08:00:00", "absent@gocathedral.com", "2026-11-12", "1, 2, 3",
+                    "Personal", "Full Day", "Standard", "",
+                    "Sub, Assigned", "Not Yet Assigned", "",
+                    "", "", "", "", "", "", "", "Active", "", ""
+                  ]
+                ];
+              }
+            };
+          }
+        },
+        "Master Schedule Cache": {
+          getDataRange: function() {
+            return {
+              getValues: function() {
+                return [
+                  ["LASTFIRST", "EMAIL_ADDR", "PERIOD", "ROOM", "COURSE_NAMES", "TERM", "EMAIL_PERIOD_JOIN"],
+                  ["Absent, Teacher", "absent@gocathedral.com", "1", "101", "Algebra", "3601", "absent@gocathedral.com-1"],
+                  ["Absent, Teacher", "absent@gocathedral.com", "2", "101", "Geometry", "3601", "absent@gocathedral.com-2"]
+                ];
+              }
+            };
+          }
+        },
+        "Dates": {
+          getDataRange: function() { return { getValues: function() { return [["Date", "Color"]]; } }; }
+        },
+        "PayPeriods": {
+          getDataRange: function() { return { getValues: function() { return [["Period", "Start", "End", "Approved"]]; } }; }
+        }
+      };
+
+      getSS_ = function() {
+        return { getSheetByName: function(n) { return mockSheets[n] || null; } };
+      };
+      _globalRosterCache = null;
+      _globalDatesCache = null;
+      global_master_schedule_cache = null;
+
+      // 1. getMasterScheduleData_ uses getSS_() cleanly without SpreadsheetApp
+      var sched = getMasterScheduleData_();
+      assert(Array.isArray(sched) && sched.length === 3, "Expected getMasterScheduleData_ to read 3 rows via getSS_ mock");
+
+      // 2. getInitialPayload populates hrData unassignedPeriods accurately
+      var payload = getInitialPayload("hr@gocathedral.com", ["hrData"]);
+      assert(payload && payload.hrData && Array.isArray(payload.hrData.requests) && payload.hrData.requests.length === 1, "Expected 1 HR absence request");
+      var req0 = payload.hrData.requests[0];
+      assert(req0.assignedSubs.length === 1 && req0.assignedSubs[0].period === "1", "Expected Period 1 to be in assignedSubs");
+      assert(Array.isArray(req0.unassignedPeriods) && req0.unassignedPeriods.join(",") === "2,3", "Expected Periods 2 and 3 ('Not Yet Assigned' and '') in unassignedPeriods, got: " + JSON.stringify(req0.unassignedPeriods));
+
+      // Restore mocks
+      _globalRosterCache = null;
+      _globalDatesCache = null;
+      global_master_schedule_cache = null;
+      getSS_ = origGetSS;
+      getSettings_ = origGetSettings;
+      if (origSession !== undefined) global.Session = origSession;
+      if (origCacheService !== undefined) global.CacheService = origCacheService;
+      if (origUtilities !== undefined) global.Utilities = origUtilities;
     });
   });
 

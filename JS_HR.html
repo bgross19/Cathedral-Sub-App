@@ -207,6 +207,79 @@
           }
       }
 
+      function computeHRPreflightIssues(records) {
+          const specialDates = new Set();
+          try {
+              const parsedSpecial = JSON.parse((hrRates && hrRates.special) ? hrRates.special : "[]");
+              if (Array.isArray(parsedSpecial)) {
+                  parsedSpecial.forEach(item => {
+                      if (item && item.date) specialDates.add(String(item.date).trim());
+                  });
+              }
+          } catch (e) {}
+
+          const missingColorDateSet = new Set();
+          const unassignedDateSet = new Set();
+          let unassignedCount = 0;
+
+          (records || []).forEach(req => {
+              if (!req || !req.date) return;
+              const iso = String(req.date).trim();
+              const hasPaidOrSubCandidate = Array.isArray(req.assignedSubs) && req.assignedSubs.some(s => s && s.name && String(s.name).trim().toLowerCase() !== "no sub needed");
+              if (hasPaidOrSubCandidate && (!hrDateColors || !hrDateColors[iso]) && !specialDates.has(iso)) {
+                  missingColorDateSet.add(iso);
+              }
+              if (Array.isArray(req.unassignedPeriods) && req.unassignedPeriods.length > 0) {
+                  unassignedCount += req.unassignedPeriods.length;
+                  unassignedDateSet.add(iso);
+              }
+          });
+
+          const missingColorDates = Array.from(missingColorDateSet).sort();
+          const unassignedDates = Array.from(unassignedDateSet).sort();
+          return {
+              missingColorDates,
+              unassignedCount,
+              unassignedDates,
+              hasIssues: missingColorDates.length > 0 || unassignedCount > 0
+          };
+      }
+
+      function formatPreflightDateSample(datesArr) {
+          if (!datesArr || datesArr.length === 0) return "";
+          const shown = datesArr.slice(0, 5);
+          return datesArr.length > 5 ? `${shown.join(", ")} (+${datesArr.length - 5} more)` : shown.join(", ");
+      }
+
+      function renderHRPreflightBanner(issues) {
+          const banner = document.getElementById('hrPreflightWarningBanner');
+          if (!banner) return;
+          if (!issues || !issues.hasIssues) {
+              banner.classList.add('hidden');
+              banner.innerHTML = '';
+              return;
+          }
+
+          const bullets = [];
+          if (issues.missingColorDates.length > 0) {
+              bullets.push(`<li><strong>${issues.missingColorDates.length} date(s)</strong> with sub coverage are missing a Bell Schedule color (currently defaulting to Gold rate): <span class="font-mono text-xs">${escapeHtml(formatPreflightDateSample(issues.missingColorDates))}</span></li>`);
+          }
+          if (issues.unassignedCount > 0) {
+              bullets.push(`<li><strong>${issues.unassignedCount} unassigned period(s)</strong> across <strong>${issues.unassignedDates.length} date(s)</strong> still have no sub or "No Sub Needed" assigned: <span class="font-mono text-xs">${escapeHtml(formatPreflightDateSample(issues.unassignedDates))}</span></li>`);
+          }
+
+          banner.innerHTML = `
+            <div class="flex items-start gap-2.5">
+              <span class="text-lg leading-none">⚠️</span>
+              <div>
+                <div class="font-bold text-amber-900 mb-1">Payroll Pre-Flight Check (${escapeHtml(document.getElementById('hrFilterStartDate')?.value || '')} to ${escapeHtml(document.getElementById('hrFilterEndDate')?.value || '')})</div>
+                <ul class="list-disc pl-5 space-y-0.5 text-xs text-amber-800">${bullets.join('')}</ul>
+              </div>
+            </div>
+          `;
+          banner.classList.remove('hidden');
+      }
+
       function handleApprovePayPeriod() {
           const ppSelect = document.getElementById('hrPayPeriodSelect');
           const val = ppSelect.value;
@@ -216,7 +289,24 @@
           const isAlreadyApproved = selectedPP.approved === true || selectedPP.approved === 'TRUE' || String(selectedPP.approved).toLowerCase() === 'true';
           const actionLabel = isAlreadyApproved ? 're-approve' : 'approve';
 
-          showConfirm(`Are you sure you want to ${actionLabel} Pay Period ${escapeHtml(selectedPP.periodNumber)} (${escapeHtml(selectedPP.startDate)} to ${escapeHtml(selectedPP.endDate)})? This will append the current Sub Coverages payroll summary to the Payroll sheet and email HR and Sub Coordinators.`, () => {
+          const ppRecords = (hrDataRaw || []).filter(req => {
+              if (!req || !req.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(req.date).trim())) return false;
+              return req.date >= selectedPP.startDate && req.date <= selectedPP.endDate;
+          });
+          const preflight = computeHRPreflightIssues(ppRecords);
+          let warningPrefix = "";
+          if (preflight.hasIssues) {
+              const warnLines = ["PRE-FLIGHT WARNINGS FOR THIS PAY PERIOD:"];
+              if (preflight.missingColorDates.length > 0) {
+                  warnLines.push(`• ${preflight.missingColorDates.length} date(s) missing a Bell Schedule color (defaulting to Gold): ${formatPreflightDateSample(preflight.missingColorDates)}`);
+              }
+              if (preflight.unassignedCount > 0) {
+                  warnLines.push(`• ${preflight.unassignedCount} unassigned period(s) on: ${formatPreflightDateSample(preflight.unassignedDates)}`);
+              }
+              warningPrefix = warnLines.join("\n") + "\n\n";
+          }
+
+          showConfirm(`${warningPrefix}Are you sure you want to ${actionLabel} Pay Period ${selectedPP.periodNumber} (${selectedPP.startDate} to ${selectedPP.endDate})? This will append the current Sub Coverages payroll summary to the Payroll sheet and email HR and Sub Coordinators.`, () => {
               const btn = document.getElementById('btnApprovePayPeriod');
               btn.disabled = true;
               btn.innerHTML = `<span>⏳</span> ${isAlreadyApproved ? 'Re-approving...' : 'Approving...'}`;
@@ -281,6 +371,8 @@
           if (endDateStr && req.date > endDateStr) match = false;
           return match;
         });
+
+        renderHRPreflightBanner(computeHRPreflightIssues(filteredData));
 
         let aggregated = {};
 
