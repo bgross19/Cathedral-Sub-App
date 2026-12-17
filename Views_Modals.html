@@ -80,7 +80,7 @@
 
     <!-- Generic Modal overlay -->
     <div id="genericModalOverlay" class="modal transition-opacity duration-[250ms] ease-in-out opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-[100]">
-      <div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="attemptCloseAllModals()"></div>
+      <div class="modal-overlay absolute w-full h-full bg-slate-900/45 backdrop-blur-sm" onclick="attemptCloseAllModals()"></div>
     </div>
 
     <div id="detailsModal" class="modal transition-opacity duration-[250ms] ease-in-out opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-[110]" onclick="if(event.target === this) attemptCloseAllModals()">
@@ -101,8 +101,8 @@
 
     <!-- Suggest Sub Modal -->
     <div id="suggestSubModal" class="modal transition-opacity duration-[250ms] ease-in-out opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-[110]" onclick="if(event.target === this) cancelSuggestions()">
-      <div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="cancelSuggestions()"></div>
-      <div class="modal-container bg-white w-11/12 md:max-w-4xl mx-auto rounded-2xl shadow-2xl z-[110] overflow-y-auto max-h-[90vh]">
+      <div class="modal-overlay absolute w-full h-full bg-slate-900/45 backdrop-blur-sm" onclick="cancelSuggestions()"></div>
+      <div class="modal-container bg-white w-11/12 md:max-w-4xl mx-auto rounded-2xl shadow-2xl ring-1 ring-slate-900/10 z-[110] overflow-y-auto max-h-[90vh]">
         <div class="p-6">
           <div class="flex justify-between items-center pb-3 border-b border-gray-200">
             <p class="text-2xl font-bold text-[#002147]">Suggest Subbing</p>
@@ -287,12 +287,12 @@
     </div>
 
     <!-- Custom Toast Component -->
-    <div id="toast-container" class="fixed top-5 right-5 z-[200] flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[200] flex flex-col gap-2 pointer-events-none"></div>
 
     <!-- Sub Feedback Modal -->
     <div id="subFeedbackModal" class="modal transition-opacity duration-[250ms] ease-in-out opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-[300]" onclick="if(event.target === this) closeSubFeedbackModal()">
-      <div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="closeSubFeedbackModal()"></div>
-      <div class="modal-container bg-white w-11/12 md:max-w-md mx-auto rounded-2xl shadow-2xl z-[310] overflow-y-auto">
+      <div class="modal-overlay absolute w-full h-full bg-slate-900/45 backdrop-blur-sm" onclick="closeSubFeedbackModal()"></div>
+      <div class="modal-container bg-white w-11/12 md:max-w-md mx-auto rounded-2xl shadow-2xl ring-1 ring-slate-900/10 z-[310] overflow-y-auto">
         <div class="p-6">
           <div class="flex justify-between items-center pb-3 border-b mb-4">
             <p class="text-xl font-bold text-[#002147]">Leave Feedback</p>
@@ -332,8 +332,8 @@
 
     <!-- Duplicate Absence Modal -->
     <div id="duplicateAbsenceModal" class="modal transition-opacity duration-[250ms] ease-in-out opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-[300]" onclick="if(event.target === this) closeDuplicateWarning()">
-      <div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="closeDuplicateWarning()"></div>
-      <div class="modal-container bg-white w-11/12 md:max-w-md mx-auto rounded-2xl shadow-2xl z-[310] overflow-y-auto">
+      <div class="modal-overlay absolute w-full h-full bg-slate-900/45 backdrop-blur-sm" onclick="closeDuplicateWarning()"></div>
+      <div class="modal-container bg-white w-11/12 md:max-w-md mx-auto rounded-2xl shadow-2xl ring-1 ring-slate-900/10 z-[310] overflow-y-auto">
         <div class="p-6">
           <div class="flex justify-between items-center pb-3 border-b">
             <p class="text-xl font-bold text-[#002147]">Duplicate Request Detected</p>
@@ -354,8 +354,8 @@
 
     <!-- Principals Digest Preview Modal -->
     <div id="principalsDigestModal" class="modal transition-opacity duration-[250ms] ease-in-out opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-[250]" onclick="if(event.target === this) closePrincipalsDigestModal()">
-      <div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="closePrincipalsDigestModal()"></div>
-      <div class="modal-container bg-white w-11/12 md:max-w-2xl mx-auto rounded-2xl shadow-2xl z-[260] overflow-y-auto max-h-[90vh]">
+      <div class="modal-overlay absolute w-full h-full bg-slate-900/45 backdrop-blur-sm" onclick="closePrincipalsDigestModal()"></div>
+      <div class="modal-container bg-white w-11/12 md:max-w-2xl mx-auto rounded-2xl shadow-2xl ring-1 ring-slate-900/10 z-[260] overflow-y-auto max-h-[90vh]">
         <div class="p-6">
           <div class="flex justify-between items-center mb-4 border-b pb-2">
             <p class="text-xl font-bold text-[#002147]">Principal's Digest Preview</p>
@@ -364,12 +364,15 @@
             </div>
           </div>
           <div class="mt-4">
-             <div id="principalsDigestContent" class="bg-gray-50 border border-gray-200 p-4 rounded-lg overflow-x-auto text-sm">
+             <div id="principalsDigestContent" class="bg-slate-50 border border-slate-200 p-4 rounded-xl overflow-x-auto text-sm">
                 <!-- HTML injected here -->
              </div>
              <div class="flex justify-end gap-3 mt-6">
-                <button onclick="closePrincipalsDigestModal()" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-lg transition-colors">Close</button>
-                <button onclick="copyPrincipalsDigest()" class="px-4 py-2 bg-[#00843D] hover:bg-green-700 text-white font-bold rounded-lg transition-colors flex items-center gap-2"><span>📋</span> Copy to Clipboard</button>
+                <button onclick="closePrincipalsDigestModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl transition-colors text-sm">Close</button>
+                <button onclick="copyPrincipalsDigest()" class="px-4 py-2 bg-[#00843D] hover:bg-[#006F33] text-white font-semibold rounded-xl transition-colors flex items-center gap-2 text-sm shadow-sm">
+                  <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
+                  <span>Copy to Clipboard</span>
+                </button>
              </div>
           </div>
         </div>
@@ -378,8 +381,8 @@
 
     <!-- Custom Confirm Modal -->
     <div id="customConfirmModal" class="modal transition-opacity duration-[250ms] ease-in-out opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-[250]" onclick="if(event.target === this) closeCustomConfirm()">
-      <div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="closeCustomConfirm()"></div>
-      <div class="modal-container bg-white w-11/12 md:max-w-md mx-auto rounded-2xl shadow-2xl z-[260] overflow-y-auto">
+      <div class="modal-overlay absolute w-full h-full bg-slate-900/45 backdrop-blur-sm" onclick="closeCustomConfirm()"></div>
+      <div class="modal-container bg-white w-11/12 md:max-w-md mx-auto rounded-2xl shadow-2xl ring-1 ring-slate-900/10 z-[260] overflow-y-auto">
         <div class="p-6">
           <div class="flex justify-between items-center pb-3 border-b">
             <p id="confirmModalTitle" class="text-xl font-bold text-[#002147]">Confirm Action</p>

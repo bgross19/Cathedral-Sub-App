@@ -1490,6 +1490,11 @@ const data = payload.userData;
                   renderHRDashboardData(payload.hrData);
               }
             }
+
+            populateUserVisualIdentity(data);
+            updateHomeKpiStrip(payload, perms, lowerRole);
+            updateActiveNavState('home');
+
             if (lowerRole === 'hr') {
               toggleHRDashboard();
               // Hide the return to homepage button inside the HR dashboard
@@ -1657,6 +1662,108 @@ const data = payload.userData;
       });
       // --- END MODAL CLOSE AND UNSAVED DATA LOGIC ---
 
+      function populateUserVisualIdentity(userData) {
+        const avatarEl = document.getElementById('userInitialsAvatar');
+        if (avatarEl && userData && userData.name) {
+          let first = '';
+          let last = '';
+          if (userData.name.includes(',')) {
+            const parts = userData.name.split(',');
+            last = (parts[0] || '').trim();
+            first = (parts[1] || '').trim();
+          } else {
+            const parts = userData.name.trim().split(/\s+/);
+            first = parts[0] || '';
+            last = parts.length > 1 ? parts[parts.length - 1] : '';
+          }
+          const initials = ((first.charAt(0) || '') + (last.charAt(0) || '')).toUpperCase() || 'CH';
+          avatarEl.innerText = initials;
+        }
+
+        const dateSubEl = document.getElementById('welcomeDateSub');
+        if (dateSubEl) {
+          try {
+            const formatted = new Date().toLocaleDateString('en-US', {
+              timeZone: 'America/Indiana/Indianapolis',
+              weekday: 'long',
+              month: 'short',
+              day: 'numeric'
+            });
+            dateSubEl.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-[#00843D]"></span><span>${escapeHtml(formatted)} &bull; Cathedral High School</span>`;
+          } catch (e) {}
+        }
+      }
+
+      function updateActiveNavState(activeView) {
+        const navBtns = document.querySelectorAll('.nav-tab-btn[data-nav-view]');
+        navBtns.forEach(btn => {
+          const isMatch = btn.getAttribute('data-nav-view') === activeView;
+          if (isMatch) {
+            btn.classList.remove('text-slate-200', 'hover:bg-white/10', 'hover:text-white');
+            btn.classList.add('bg-white/20', 'text-white', 'shadow-sm', 'ring-1', 'ring-white/25');
+          } else {
+            btn.classList.remove('bg-white/20', 'text-white', 'shadow-sm', 'ring-1', 'ring-white/25');
+            btn.classList.add('text-slate-200', 'hover:bg-white/10', 'hover:text-white');
+          }
+        });
+      }
+
+      function returnToHomeView() {
+        const mainContent = document.getElementById('mainContent');
+        const adminView = document.getElementById('adminDashboardView');
+        const hrView = document.getElementById('hrDashboardView');
+        const atAGlanceView = document.getElementById('atAGlanceDashboardView');
+        const settingsView = document.getElementById('settingsDashboardView');
+
+        if (adminView) adminView.classList.add('hidden');
+        if (hrView) hrView.classList.add('hidden');
+        if (atAGlanceView) atAGlanceView.classList.add('hidden');
+        if (settingsView) settingsView.classList.add('hidden');
+        if (mainContent) mainContent.classList.remove('hidden');
+
+        updateActiveNavState('home');
+      }
+
+      function updateHomeKpiStrip(payload, perms, lowerRole) {
+        const strip = document.getElementById('homeKpiStrip');
+        if (!strip) return;
+
+        const todays = Array.isArray(payload.todaysAbsences) ? payload.todaysAbsences : [];
+        const openTodayCount = todays.filter(r => !r.assignedSub || String(r.assignedSub).trim() === '').length;
+        const totalTodayCount = todays.length;
+        const coveredTodayCount = totalTodayCount - openTodayCount;
+        const quickCoverCount = Array.isArray(payload.quickCover) ? payload.quickCover.length : 0;
+        const myDutiesCount = Array.isArray(payload.mySubDuties) ? payload.mySubDuties.length : 0;
+        const myAbsencesCount = Array.isArray(payload.myAbsences) ? payload.myAbsences.length : 0;
+
+        const setCard = (idx, label, value, sub) => {
+          const l = document.getElementById(`kpiCard${idx}Label`);
+          const v = document.getElementById(`kpiCard${idx}Value`);
+          const s = document.getElementById(`kpiCard${idx}Sub`);
+          if (l) l.innerText = label;
+          if (v) v.innerText = value;
+          if (s) s.innerText = sub;
+        };
+
+        if (perms["Admin Dashboard"] || perms["Today at a Glance"]) {
+          const coveragePct = totalTodayCount > 0 ? Math.round((coveredTodayCount / totalTodayCount) * 100) + '%' : '100%';
+          const coverageSub = totalTodayCount > 0 ? `${coveredTodayCount} of ${totalTodayCount} periods covered` : 'No absences scheduled today';
+          setCard(1, 'Uncovered Today', String(openTodayCount), `${totalTodayCount} total absent periods today`);
+          setCard(2, 'Quick Cover (48h)', String(quickCoverCount), 'Unfilled next 2 school days');
+          setCard(3, "Today's Coverage", coveragePct, coverageSub);
+        } else if (lowerRole === 'substitute') {
+          setCard(1, 'Open Jobs Today', String(openTodayCount), 'Available for pickup today');
+          setCard(2, 'My Sub Duties', String(myDutiesCount), 'Assigned next 7 days');
+          setCard(3, 'Covered Today', `${coveredTodayCount}/${totalTodayCount}`, 'Covered periods campus-wide');
+        } else {
+          setCard(1, 'Open Campus Jobs', String(openTodayCount), 'Volunteer sub opportunities today');
+          setCard(2, 'My Sub Duties', String(myDutiesCount), 'Assigned next 7 days');
+          setCard(3, 'My Absence Requests', String(myAbsencesCount), 'Upcoming submitted requests');
+        }
+
+        strip.classList.remove('hidden');
+      }
+
       function closeAllModals() {
         const modals = document.querySelectorAll('.modal');
         modals.forEach(m => {
@@ -1670,27 +1777,31 @@ const data = payload.userData;
         const container = document.getElementById('toast-container');
         const toast = document.createElement('div');
 
-        let bgColor, icon;
+        let accentClass, iconBgClass, iconSvg;
         if (type === 'success') {
-          bgColor = 'bg-[#00843D]';
-          icon = '✅';
+          accentClass = 'border-l-4 border-[#00843D]';
+          iconBgClass = 'bg-emerald-50 text-[#00843D]';
+          iconSvg = '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>';
         } else if (type === 'error') {
-          bgColor = 'bg-red-600';
-          icon = '❌';
+          accentClass = 'border-l-4 border-red-600';
+          iconBgClass = 'bg-red-50 text-red-600';
+          iconSvg = '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>';
         } else if (type === 'warning') {
-          bgColor = 'bg-yellow-500';
-          icon = '⚠️';
+          accentClass = 'border-l-4 border-amber-500';
+          iconBgClass = 'bg-amber-50 text-amber-600';
+          iconSvg = '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>';
         } else {
-          bgColor = 'bg-gray-800';
-          icon = 'ℹ️';
+          accentClass = 'border-l-4 border-[#002147]';
+          iconBgClass = 'bg-slate-100 text-[#002147]';
+          iconSvg = '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>';
         }
 
-        toast.className = `${bgColor} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 transform transition-all duration-300 translate-y-[-100%] opacity-0 pointer-events-auto`;
+        toast.className = `bg-white ${accentClass} text-slate-800 px-4 py-3 rounded-xl shadow-lg ring-1 ring-slate-900/10 flex items-center gap-3 transform transition-all duration-300 translate-y-4 opacity-0 pointer-events-auto min-w-[260px]`;
 
         toast.innerHTML = `
-          <span class="text-lg">${icon}</span>
-          <span class="font-medium text-sm max-w-xs break-words">${escapeHtml(message)}</span>
-          <button class="ml-auto text-white hover:text-gray-200" onclick="this.parentElement.remove()">
+          <span class="h-7 w-7 rounded-lg ${iconBgClass} flex items-center justify-center shrink-0">${iconSvg}</span>
+          <span class="font-medium text-sm max-w-xs break-words text-slate-800">${escapeHtml(message)}</span>
+          <button class="ml-auto text-slate-400 hover:text-slate-700 p-1 rounded-lg transition-colors" onclick="this.parentElement.remove()">
              <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M10 8.586l4.95-4.95 1.414 1.414L11.414 10l4.95 4.95-1.414 1.414L10 11.414l-4.95 4.95-1.414-1.414L8.586 10 3.636 5.05l1.414-1.414L10 8.586z"></path></svg>
           </button>
         `;
@@ -1699,12 +1810,12 @@ const data = payload.userData;
 
         // Animate in
         requestAnimationFrame(() => {
-          toast.classList.remove('translate-y-[-100%]', 'opacity-0');
+          toast.classList.remove('translate-y-4', 'opacity-0');
         });
 
         // Auto remove
         setTimeout(() => {
-          toast.classList.add('translate-y-[-100%]', 'opacity-0');
+          toast.classList.add('translate-y-4', 'opacity-0');
           setTimeout(() => {
             if (toast.parentElement) toast.remove();
           }, 300);

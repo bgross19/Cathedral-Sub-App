@@ -15,6 +15,7 @@
           if (atAGlanceView) atAGlanceView.classList.add('hidden');
           if (settingsView) settingsView.classList.add('hidden');
           hrView.classList.remove('hidden');
+          if (typeof updateActiveNavState === 'function') updateActiveNavState('hr');
 
           if (!hrDashboardLoaded) {
             loadHRDashboardData();
@@ -22,6 +23,7 @@
         } else {
           hrView.classList.add('hidden');
           mainContent.classList.remove('hidden');
+          if (typeof updateActiveNavState === 'function') updateActiveNavState('home');
         }
       }
 
@@ -32,12 +34,12 @@
         const filterUnpaidContainer = document.getElementById('hrFilterUnpaidContainer');
 
         if (viewType === 'absences') {
-          btnAbsences.className = "flex-1 py-2 px-4 rounded-lg border-2 border-[#00843D] bg-[#00843D] text-white font-bold transition-colors";
-          btnSubs.className = "flex-1 py-2 px-4 rounded-lg border-2 border-gray-200 text-gray-500 font-bold transition-colors";
+          btnAbsences.className = "flex-1 py-1.5 px-4 rounded-lg bg-[#00843D] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all";
+          btnSubs.className = "flex-1 py-1.5 px-4 rounded-lg text-slate-600 hover:text-[#002147] text-xs sm:text-sm font-medium transition-all";
           if (filterUnpaidContainer) filterUnpaidContainer.classList.add('hidden');
         } else {
-          btnSubs.className = "flex-1 py-2 px-4 rounded-lg border-2 border-[#00843D] bg-[#00843D] text-white font-bold transition-colors";
-          btnAbsences.className = "flex-1 py-2 px-4 rounded-lg border-2 border-gray-200 text-gray-500 font-bold transition-colors";
+          btnSubs.className = "flex-1 py-1.5 px-4 rounded-lg bg-[#00843D] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all";
+          btnAbsences.className = "flex-1 py-1.5 px-4 rounded-lg text-slate-600 hover:text-[#002147] text-xs sm:text-sm font-medium transition-all";
           if (filterUnpaidContainer) {
               filterUnpaidContainer.classList.remove('hidden');
               filterUnpaidContainer.classList.add('flex');

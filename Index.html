@@ -4,38 +4,45 @@
     <meta charset="UTF-8">
     <base target="_top">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body { font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      .tabular-nums { font-variant-numeric: tabular-nums; }
+    </style>
     <script>
       window.SERVER_USER_EMAIL = "<?= userEmail ?>";
       window.SCRIPT_SERVICE_URL = "<?= ScriptApp.getService().getUrl() ?>";
     </script>
   </head>
 
-  <body class="bg-gray-100 font-sans text-gray-800" onload="initApp()">
+  <body class="bg-slate-50 font-sans text-slate-800 antialiased" onload="initApp()">
 
     
     <!-- Custom Login Overlay (2-Step Email Verification) -->
-    <div id="loginView" class="fixed inset-0 bg-gray-100 flex items-center justify-center z-[1000] hidden p-4">
-       <div class="bg-white p-8 rounded-2xl shadow-xl max-w-md w-full text-center">
-           <img src="https://resources.finalsite.net/images/f_auto,q_auto/v1553625096/cathedralirish/xl1l6hclrbcymjwwyuqi/CHS_CelticCross-large.jpg" alt="Logo" class="mx-auto h-20 w-20 mb-5 rounded-full shadow-sm object-cover">
-           <h2 class="text-2xl font-bold text-[#002147] mb-2">Welcome</h2>
-           <p id="loginSubtitle" class="text-gray-600 mb-5 text-sm">Enter your staff email address to receive a 6-digit verification code.</p>
+    <div id="loginView" class="fixed inset-0 bg-gradient-to-br from-slate-100 via-slate-50 to-blue-50/70 flex items-center justify-center z-[1000] hidden p-4">
+       <div class="bg-white p-8 rounded-2xl shadow-xl ring-1 ring-slate-900/10 border border-slate-200/80 max-w-md w-full text-center">
+           <img src="https://resources.finalsite.net/images/f_auto,q_auto/v1553625096/cathedralirish/xl1l6hclrbcymjwwyuqi/CHS_CelticCross-large.jpg" alt="Cathedral Crest" class="mx-auto h-20 w-20 mb-5 rounded-full shadow-sm ring-2 ring-[#C89D28]/60 object-cover bg-white">
+           <h2 class="text-2xl font-bold tracking-tight text-[#002147] mb-1.5">Cathedral Sub Coverage</h2>
+           <p id="loginSubtitle" class="text-slate-600 mb-6 text-sm">Enter your staff email address to receive a 6-digit verification code.</p>
 
            <div id="loginErrorBox" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium text-left"></div>
-           <div id="loginInfoBox" class="hidden mb-4 p-3 rounded-xl bg-green-50 border border-green-200 text-green-800 text-xs font-medium text-left"></div>
+           <div id="loginInfoBox" class="hidden mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium text-left"></div>
 
            <!-- Step 1: Enter Staff Email -->
            <form id="loginStepEmail" onsubmit="handleCustomLogin(event)" class="text-left space-y-4">
                <div>
-                   <label class="block text-sm font-bold text-gray-700 mb-1">Staff Email Address</label>
-                   <input type="email" id="loginEmailInput" required placeholder="e.g. jsmith@gocathedral.com" class="w-full p-3 border rounded-xl focus:ring-2 focus:ring-[#00843D] outline-none">
+                   <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Staff Email Address</label>
+                   <input type="email" id="loginEmailInput" required placeholder="e.g. jsmith@gocathedral.com" class="w-full p-3 border border-slate-300 rounded-xl focus:border-[#00843D] focus:ring-2 focus:ring-[#00843D]/20 outline-none">
                </div>
-               <button type="submit" id="loginBtn" class="w-full bg-[#002147] hover:bg-blue-900 text-white font-bold py-3 rounded-xl transition-all shadow-md">
+               <button type="submit" id="loginBtn" class="w-full bg-[#002147] hover:bg-[#001834] text-white font-semibold py-3 rounded-xl transition-all shadow-sm hover:shadow-md">
                    Send Verification Code
                </button>
-               <p class="text-[11px] text-gray-500 text-center pt-1">
+               <p class="text-[11px] text-slate-500 text-center pt-1">
                    Note: Admin, HR, Sub Coordinator, and Principal accounts must sign in directly through Google Workspace SSO.
                </p>
            </form>
@@ -43,14 +50,14 @@
            <!-- Step 2: Enter 6-Digit Verification Code -->
            <form id="loginStepCode" onsubmit="handleVerifyLoginCode(event)" class="text-left space-y-4 hidden">
                <div>
-                   <label class="block text-sm font-bold text-gray-700 mb-1">6-Digit Verification Code</label>
-                   <input type="text" id="loginCodeInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="123456" class="w-full p-3 border rounded-xl text-center text-2xl tracking-[0.4em] font-bold text-[#002147] focus:ring-2 focus:ring-[#00843D] outline-none">
+                   <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">6-Digit Verification Code</label>
+                   <input type="text" id="loginCodeInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="123456" class="w-full p-3 border border-slate-300 rounded-xl text-center text-2xl tracking-[0.4em] font-bold text-[#002147] tabular-nums focus:border-[#00843D] focus:ring-2 focus:ring-[#00843D]/20 outline-none">
                </div>
-               <button type="submit" id="verifyCodeBtn" class="w-full bg-[#00843D] hover:bg-green-800 text-white font-bold py-3 rounded-xl transition-all shadow-md">
+               <button type="submit" id="verifyCodeBtn" class="w-full bg-[#00843D] hover:bg-[#006F33] text-white font-semibold py-3 rounded-xl transition-all shadow-sm hover:shadow-md">
                    Verify &amp; Sign In
                </button>
                <div class="flex items-center justify-between pt-2 text-xs font-semibold">
-                   <button type="button" onclick="resetLoginToEmailStep()" class="text-gray-500 hover:text-[#002147] transition-colors">
+                   <button type="button" onclick="resetLoginToEmailStep()" class="text-slate-500 hover:text-[#002147] transition-colors">
                        &larr; Use a different email
                    </button>
                    <button type="button" id="resendCodeBtn" onclick="handleCustomLogin(event, true)" class="text-[#002147] hover:underline transition-colors">
@@ -61,89 +68,105 @@
        </div>
     </div>
 
-    <nav class="bg-[#002147] text-white p-4 shadow-lg sticky top-0 z-50">
-       <div class="w-full flex justify-between items-center relative">
-           <div class="flex items-center gap-4 cursor-pointer hover:opacity-80 transition-opacity" onclick="if(window.globalAppUrl){ window.top.location.href = window.globalAppUrl; } else { window.top.location.href = '<?= ScriptApp.getService().getUrl() ?>'; }">
-               <h1 class="text-xl font-bold flex items-center gap-2">
-                  <span class="bg-white rounded-full h-10 w-10 flex items-center justify-center overflow-hidden">
-                     <img src="https://resources.finalsite.net/images/f_auto,q_auto/v1553625096/cathedralirish/xl1l6hclrbcymjwwyuqi/CHS_CelticCross-large.jpg" alt="Cathedral Logo" class="h-full w-full object-cover">
-                  </span>
-                  <span class="hidden sm:inline">Cathedral Sub Coverage</span>
-               </h1>
+    <nav class="bg-gradient-to-r from-[#001A38] to-[#002B5C] text-white border-b border-white/10 shadow-sm sticky top-0 z-50">
+       <div class="max-w-6xl mx-auto px-4 h-16 flex justify-between items-center relative gap-3">
+           <div class="flex items-center gap-3 cursor-pointer hover:opacity-90 transition-opacity min-w-0" onclick="if(window.globalAppUrl){ window.top.location.href = window.globalAppUrl; } else { window.top.location.href = '<?= ScriptApp.getService().getUrl() ?>'; }">
+               <span class="bg-white rounded-full h-10 w-10 flex items-center justify-center overflow-hidden shadow-sm ring-2 ring-[#C89D28]/70 shrink-0">
+                  <img src="https://resources.finalsite.net/images/f_auto,q_auto/v1553625096/cathedralirish/xl1l6hclrbcymjwwyuqi/CHS_CelticCross-large.jpg" alt="Cathedral Crest" class="h-full w-full object-cover">
+               </span>
+               <div class="hidden sm:block min-w-0 leading-tight">
+                 <h1 class="text-base font-bold tracking-tight text-white truncate">Cathedral Sub Coverage</h1>
+                 <div class="text-[11px] text-slate-300 font-medium">Faculty &amp; Substitute Portal</div>
+               </div>
            </div>
 
            <!-- Hamburger Button (Mobile only) -->
-           <button id="mobileMenuBtn" onclick="toggleMobileMenu()" class="lg:hidden p-2 text-white hover:bg-white/20 rounded-md transition-colors focus:outline-none">
+           <button id="mobileMenuBtn" onclick="toggleMobileMenu()" class="lg:hidden p-2 text-white hover:bg-white/15 rounded-lg transition-colors focus:outline-none">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
               </svg>
            </button>
 
            <!-- Navigation Links & User Info -->
-           <div id="navMenu" class="hidden absolute top-full right-0 mt-4 w-48 bg-[#002147] rounded-lg shadow-xl lg:static lg:mt-0 lg:w-auto lg:bg-transparent lg:shadow-none lg:flex lg:flex-row lg:items-center lg:gap-4 flex-col overflow-hidden z-[110]">
-               <button id="navAdminBtn" onclick="toggleAdminDashboard(); closeMobileMenu();" class="hidden w-full lg:w-auto text-left lg:text-center bg-white/5 hover:bg-white/20 lg:bg-white/20 lg:hover:bg-white/30 text-white text-sm font-semibold py-3 px-4 lg:py-1.5 lg:rounded-full transition-colors flex items-center gap-2 border-b border-white/10 lg:border-none">
-                   <span>📊</span> Admin Dashboard
+           <div id="navMenu" class="hidden absolute top-full right-0 mt-2 w-60 bg-[#001A38] rounded-xl shadow-2xl border border-white/10 lg:static lg:mt-0 lg:w-auto lg:bg-transparent lg:shadow-none lg:border-none lg:flex lg:flex-row lg:items-center lg:gap-1.5 flex-col overflow-hidden z-[110]">
+               <button id="navHomeBtn" data-nav-view="home" onclick="returnToHomeView(); closeMobileMenu();" class="nav-tab-btn w-full lg:w-auto min-h-[44px] lg:min-h-0 text-left lg:text-center bg-white/20 text-white ring-1 ring-white/25 text-xs font-semibold py-2.5 px-4 lg:py-1.5 lg:px-3 lg:rounded-full transition-all flex items-center gap-1.5 border-b border-white/10 lg:border-none">
+                   <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+                   <span>Home</span>
                </button>
-               <button id="navHRBtn" onclick="toggleHRDashboard(); closeMobileMenu();" class="hidden w-full lg:w-auto text-left lg:text-center bg-white/5 hover:bg-white/20 lg:bg-white/20 lg:hover:bg-white/30 text-white text-sm font-semibold py-3 px-4 lg:py-1.5 lg:rounded-full transition-colors flex items-center gap-2 border-b border-white/10 lg:border-none">
-                   <span>👥</span> HR Dashboard
+               <button id="navAdminBtn" data-nav-view="admin" onclick="toggleAdminDashboard(); closeMobileMenu();" class="nav-tab-btn hidden w-full lg:w-auto min-h-[44px] lg:min-h-0 text-left lg:text-center text-slate-200 hover:bg-white/10 hover:text-white text-xs font-semibold py-2.5 px-4 lg:py-1.5 lg:px-3 lg:rounded-full transition-all flex items-center gap-1.5 border-b border-white/10 lg:border-none">
+                   <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                   <span>Admin Dashboard</span>
                </button>
-               <button id="navAtAGlanceBtn" onclick="toggleAtAGlanceDashboard(); closeMobileMenu();" class="hidden w-full lg:w-auto text-left lg:text-center bg-white/5 hover:bg-white/20 lg:bg-white/20 lg:hover:bg-white/30 text-white text-sm font-semibold py-3 px-4 lg:py-1.5 lg:rounded-full transition-colors flex items-center gap-2 border-b border-white/10 lg:border-none">
-                   <span>📅</span> Today at a Glance
+               <button id="navHRBtn" data-nav-view="hr" onclick="toggleHRDashboard(); closeMobileMenu();" class="nav-tab-btn hidden w-full lg:w-auto min-h-[44px] lg:min-h-0 text-left lg:text-center text-slate-200 hover:bg-white/10 hover:text-white text-xs font-semibold py-2.5 px-4 lg:py-1.5 lg:px-3 lg:rounded-full transition-all flex items-center gap-1.5 border-b border-white/10 lg:border-none">
+                   <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                   <span>HR Dashboard</span>
                </button>
-               <button id="navSettingsBtn" onclick="toggleSettingsDashboard(); closeMobileMenu();" class="hidden w-full lg:w-auto text-left lg:text-center bg-white/5 hover:bg-white/20 lg:bg-white/20 lg:hover:bg-white/30 text-white text-sm font-semibold py-3 px-4 lg:py-1.5 lg:rounded-full transition-colors flex items-center gap-2 border-b border-white/10 lg:border-none">
-                   <span>⚙️</span> Settings
+               <button id="navAtAGlanceBtn" data-nav-view="glance" onclick="toggleAtAGlanceDashboard(); closeMobileMenu();" class="nav-tab-btn hidden w-full lg:w-auto min-h-[44px] lg:min-h-0 text-left lg:text-center text-slate-200 hover:bg-white/10 hover:text-white text-xs font-semibold py-2.5 px-4 lg:py-1.5 lg:px-3 lg:rounded-full transition-all flex items-center gap-1.5 border-b border-white/10 lg:border-none">
+                   <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                   <span>Today at a Glance</span>
+               </button>
+               <button id="navSettingsBtn" data-nav-view="settings" onclick="toggleSettingsDashboard(); closeMobileMenu();" class="nav-tab-btn hidden w-full lg:w-auto min-h-[44px] lg:min-h-0 text-left lg:text-center text-slate-200 hover:bg-white/10 hover:text-white text-xs font-semibold py-2.5 px-4 lg:py-1.5 lg:px-3 lg:rounded-full transition-all flex items-center gap-1.5 border-b border-white/10 lg:border-none">
+                   <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                   <span>Settings</span>
                </button>
 
-               
-               <button id="navLogoutBtn" onclick="handleLogout(); closeMobileMenu();" class="hidden w-full lg:w-auto text-left lg:text-center bg-white/5 hover:bg-white/20 lg:bg-white/20 lg:hover:bg-white/30 text-white text-sm font-semibold py-3 px-4 lg:py-1.5 lg:rounded-full transition-colors flex items-center gap-2 border-b border-white/10 lg:border-none">
-                   <span>🚪</span> Log Out
-               </button>
-
-               <div id="userInfo" class="text-sm opacity-90 p-4 lg:p-0 lg:text-right bg-white/5 lg:bg-transparent text-left w-full lg:w-auto lg:ml-2">
-                   <div id="userName" class="font-bold">Loading...</div>
-                   <div id="userEmail" class="text-xs italic"><?= userEmail ?></div>
+               <div id="userInfo" class="flex items-center gap-2.5 px-4 py-3 lg:py-1 lg:pl-1.5 lg:pr-3 lg:ml-2 lg:bg-white/10 lg:rounded-full lg:border lg:border-white/15 bg-white/5 text-left w-full lg:w-auto">
+                   <div id="userInitialsAvatar" class="h-7 w-7 rounded-full bg-[#00843D] text-white text-xs font-bold flex items-center justify-center ring-1 ring-white/40 shrink-0">--</div>
+                   <div class="leading-tight min-w-0">
+                     <div id="userName" class="text-xs font-semibold text-white truncate">Loading...</div>
+                     <div id="userEmail" class="text-[11px] text-slate-300 truncate max-w-[160px]"><?= userEmail ?></div>
+                   </div>
                </div>
+
+               <button id="navLogoutBtn" onclick="handleLogout(); closeMobileMenu();" title="Log Out" class="hidden w-full lg:w-auto min-h-[44px] lg:min-h-0 text-left lg:text-center text-slate-200 hover:bg-white/15 hover:text-white text-xs font-semibold py-2.5 px-4 lg:p-2 lg:rounded-lg transition-colors flex items-center gap-1.5 border-t border-white/10 lg:border-none">
+                   <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+                   <span class="lg:hidden">Log Out</span>
+               </button>
            </div>
        </div>
     </nav>
 
-    <main id="mainContent" class="w-full max-w-6xl mx-auto p-4 mt-4">
+    <main id="mainContent" class="w-full max-w-6xl mx-auto px-4 py-6">
       
-      <div class="bg-white rounded-2xl shadow-sm p-6 mb-6 border-t-4 border-[#00843D]">
+      <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 border border-slate-200/80 p-5 sm:p-6 mb-6">
         <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-5">
           <div>
-            <h2 class="text-2xl font-bold text-[#002147]">Welcome, <span id="welcomeName">Teacher</span>!</h2>
-            <p id="welcomeDescription" class="text-gray-600 mt-1">Need coverage for a class? Submit your request below.</p>
+            <div id="welcomeDateSub" class="inline-flex items-center gap-2 text-xs font-semibold text-[#00843D] mb-1">
+              <span class="h-1.5 w-1.5 rounded-full bg-[#00843D]"></span>
+              <span>Cathedral High School</span>
+            </div>
+            <h2 class="text-2xl font-bold tracking-tight text-[#002147]">Welcome, <span id="welcomeName">Teacher</span>!</h2>
+            <p id="welcomeDescription" class="text-sm text-slate-600 mt-1">Need coverage for a class? Submit your request below.</p>
           </div>
 
           <!-- Clickable Today's Bell Schedule Pill & Dropdown -->
           <div id="todayBellScheduleWidget" class="relative self-start">
-            <button type="button" id="todayBellSchedulePillBtn" onclick="toggleTodayBellScheduleDropdown(event)" class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-sm font-semibold text-[#002147] shadow-sm transition-all cursor-pointer select-none">
-              <span class="text-base">🔔</span>
+            <button type="button" id="todayBellSchedulePillBtn" onclick="toggleTodayBellScheduleDropdown(event)" class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-semibold text-[#002147] shadow-sm transition-all cursor-pointer select-none">
+              <svg class="w-4 h-4 text-[#002147] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
               <span id="todayBellSchedulePillDate" class="text-xs sm:text-sm font-bold text-[#002147]">Today's Schedule</span>
-              <span id="todayBellSchedulePillBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full border bg-gray-100 text-gray-700 border-gray-300">Loading...</span>
-              <svg id="todayBellScheduleChevron" class="w-4 h-4 text-gray-500 transition-transform duration-200" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <span id="todayBellSchedulePillBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full border bg-slate-100 text-slate-700 border-slate-300">Loading...</span>
+              <svg id="todayBellScheduleChevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
               </svg>
             </button>
 
             <!-- Dropdown Popover -->
-            <div id="todayBellScheduleDropdown" class="hidden absolute right-0 left-0 md:left-auto mt-2 w-full min-w-[310px] sm:w-96 bg-white rounded-2xl shadow-2xl border border-gray-200 z-40 overflow-hidden">
+            <div id="todayBellScheduleDropdown" class="hidden absolute right-0 left-0 md:left-auto mt-2 w-full min-w-[310px] sm:w-96 bg-white rounded-2xl shadow-xl ring-1 ring-slate-900/10 border border-slate-200 z-40 overflow-hidden">
               <div class="bg-[#002147] text-white px-4 py-3 flex items-center justify-between gap-2">
-                <button type="button" onclick="shiftBellScheduleDropdownDate(-1, event)" class="px-2 py-1 rounded hover:bg-white/20 text-xs font-bold transition-colors" title="Previous School Day">&larr; Prev</button>
+                <button type="button" onclick="shiftBellScheduleDropdownDate(-1, event)" class="px-2 py-1 rounded-md hover:bg-white/15 text-xs font-semibold transition-colors" title="Previous School Day">&larr; Prev</button>
                 <div class="text-center flex-1">
                   <div id="bellDropdownDateTitle" class="text-sm font-bold">Today</div>
-                  <div id="bellDropdownSubTitle" class="text-[11px] text-white/80 font-medium">Bell Schedule</div>
+                  <div id="bellDropdownSubTitle" class="text-[11px] text-slate-300 font-medium">Bell Schedule</div>
                 </div>
                 <div class="flex items-center gap-1">
-                  <button type="button" onclick="resetBellScheduleDropdownDate(event)" class="px-2 py-1 rounded bg-white/15 hover:bg-white/25 text-[11px] font-semibold transition-colors">Today</button>
-                  <button type="button" onclick="shiftBellScheduleDropdownDate(1, event)" class="px-2 py-1 rounded hover:bg-white/20 text-xs font-bold transition-colors" title="Next School Day">Next &rarr;</button>
+                  <button type="button" onclick="resetBellScheduleDropdownDate(event)" class="px-2 py-1 rounded-md bg-white/15 hover:bg-white/25 text-[11px] font-semibold transition-colors">Today</button>
+                  <button type="button" onclick="shiftBellScheduleDropdownDate(1, event)" class="px-2 py-1 rounded-md hover:bg-white/15 text-xs font-semibold transition-colors" title="Next School Day">Next &rarr;</button>
                 </div>
               </div>
-              <div id="bellDropdownPeriodsList" class="divide-y divide-gray-100 max-h-80 overflow-y-auto p-2">
-                <div class="p-4 text-center text-xs text-gray-400 italic">Loading bell schedule...</div>
+              <div id="bellDropdownPeriodsList" class="divide-y divide-slate-100 max-h-80 overflow-y-auto p-2">
+                <div class="p-4 text-center text-xs text-slate-400 italic">Loading bell schedule...</div>
               </div>
-              <div id="bellDropdownFooter" class="bg-gray-50 px-4 py-2 border-t border-gray-100 text-[11px] text-gray-500 flex items-center justify-between">
+              <div id="bellDropdownFooter" class="bg-slate-50 px-4 py-2.5 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
                 <span>Your teaching periods are highlighted</span>
                 <button type="button" onclick="openNewAbsenceForBellDropdownDate(event)" class="text-[#00843D] hover:underline font-bold">Request Sub for Day &rarr;</button>
               </div>
@@ -151,30 +174,73 @@
           </div>
         </div>
         
-        <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
-          <button id="newAbsenceBtn" onclick="toggleModal()" class="w-full sm:w-auto bg-[#00843D] hover:bg-green-700 text-white font-bold py-3 px-8 rounded-xl transition-all transform hover:scale-105 shadow-md flex items-center justify-center gap-2">
-            <span>➕</span> New Absence Request
+        <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
+          <button id="newAbsenceBtn" onclick="toggleModal()" class="w-full sm:w-auto bg-[#00843D] hover:bg-[#006F33] text-white text-sm font-semibold py-2.5 px-5 rounded-xl transition-all hover:-translate-y-0.5 shadow-sm hover:shadow-md flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            <span>New Absence Request</span>
           </button>
-          <button id="newAbsenceOnBehalfBtn" onclick="toggleModal(false, null, true)" class="hidden w-full sm:w-auto bg-[#002147] hover:bg-blue-900 text-white font-bold py-3 px-8 rounded-xl transition-all transform hover:scale-105 shadow-md items-center justify-center gap-2">
-            <span>👤</span> Add Request for Teacher
+          <button id="newAbsenceOnBehalfBtn" onclick="toggleModal(false, null, true)" class="hidden w-full sm:w-auto bg-[#002147] hover:bg-[#001834] text-white text-sm font-semibold py-2.5 px-4 rounded-xl transition-all hover:-translate-y-0.5 shadow-sm hover:shadow-md items-center justify-center gap-2">
+            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+            <span>Add Request for Teacher</span>
           </button>
-          <button id="newSubAvailabilityOnBehalfBtn" onclick="toggleSubAvailabilityOnBehalfModal(true)" class="hidden w-full sm:w-auto bg-purple-700 hover:bg-purple-900 text-white font-bold py-3 px-8 rounded-xl transition-all transform hover:scale-105 shadow-md items-center justify-center gap-2">
-            <span>📅</span> Add Availability for Sub
+          <button id="newSubAvailabilityOnBehalfBtn" onclick="toggleSubAvailabilityOnBehalfModal(true)" class="hidden w-full sm:w-auto bg-white hover:bg-slate-50 text-[#002147] border border-slate-300 text-sm font-semibold py-2.5 px-4 rounded-xl transition-all hover:-translate-y-0.5 shadow-sm items-center justify-center gap-2">
+            <svg class="w-4 h-4 shrink-0 text-[#C89D28]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+            <span>Add Availability for Sub</span>
           </button>
+        </div>
+      </div>
+
+      <!-- Role-Aware At-a-Glance KPI Strip -->
+      <div id="homeKpiStrip" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div class="bg-white rounded-2xl p-4 shadow-sm ring-1 ring-slate-900/5 border border-slate-200/80 flex items-center justify-between">
+          <div>
+            <div id="kpiCard1Label" class="text-xs font-semibold text-slate-500 uppercase tracking-wider">--</div>
+            <div id="kpiCard1Value" class="text-2xl font-bold text-[#002147] tabular-nums mt-1">0</div>
+            <div id="kpiCard1Sub" class="text-xs text-slate-500 mt-0.5">--</div>
+          </div>
+          <div class="h-10 w-10 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm ring-1 ring-slate-900/5 border border-slate-200/80 flex items-center justify-between">
+          <div>
+            <div id="kpiCard2Label" class="text-xs font-semibold text-slate-500 uppercase tracking-wider">--</div>
+            <div id="kpiCard2Value" class="text-2xl font-bold text-[#002147] tabular-nums mt-1">0</div>
+            <div id="kpiCard2Sub" class="text-xs text-slate-500 mt-0.5">--</div>
+          </div>
+          <div class="h-10 w-10 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-700 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm ring-1 ring-slate-900/5 border border-slate-200/80 flex items-center justify-between">
+          <div>
+            <div id="kpiCard3Label" class="text-xs font-semibold text-slate-500 uppercase tracking-wider">--</div>
+            <div id="kpiCard3Value" class="text-2xl font-bold text-[#00843D] tabular-nums mt-1">0</div>
+            <div id="kpiCard3Sub" class="text-xs text-slate-500 mt-0.5">--</div>
+          </div>
+          <div class="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200/80 text-[#00843D] flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          </div>
         </div>
       </div>
 
       <div id="adminSection" class="hidden mb-6">
         <div class="mb-3 flex items-center cursor-pointer select-none" id="headerQuickCover" onclick="toggleSection('quickCoverWrapper', 'iconQuickCover')">
           <svg id="iconQuickCover" class="fill-current text-[#002147] mr-2 transition-transform duration-300" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-          <h3 class="text-lg font-bold text-[#002147] flex items-center gap-2">
-            <span class="text-orange-500">🚩</span> Quick Cover (2-Day Triage)
+          <h3 class="text-base font-bold text-[#002147] flex items-center gap-2">
+            <span class="inline-flex h-6 w-6 rounded-lg bg-amber-100 text-amber-700 items-center justify-center">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" /></svg>
+            </span>
+            <span>Quick Cover (2-Day Triage)</span>
           </h3>
         </div>
         <div id="quickCoverWrapper" class="grid grid-rows-1 transition-all duration-300 ease-in-out">
           <div class="overflow-hidden">
-            <div id="quickCoverContainer" class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-200">
-               <div class="p-8 text-center text-gray-400 italic">Scanning database...</div>
+            <div id="quickCoverContainer" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 overflow-hidden border border-slate-200/80">
+               <div class="p-6 space-y-3 animate-pulse">
+                 <div class="h-4 bg-slate-200 rounded w-1/3 mx-auto"></div>
+                 <div class="h-3 bg-slate-100 rounded w-1/2 mx-auto"></div>
+               </div>
             </div>
           </div>
         </div>
@@ -183,14 +249,20 @@
       <div id="subAvailabilitySection" class="hidden mb-6">
         <div class="mb-3 flex items-center cursor-pointer select-none" id="headerSubAvailability" onclick="toggleSection('subAvailabilityWrapper', 'iconSubAvailability')">
           <svg id="iconSubAvailability" class="fill-current text-[#002147] mr-2 transition-transform duration-300" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-          <h3 class="text-lg font-bold text-[#002147] flex items-center gap-2">
-            <span>👩‍🏫</span> <span>Sub Availability (Next 5 Days)</span>
+          <h3 class="text-base font-bold text-[#002147] flex items-center gap-2">
+            <span class="inline-flex h-6 w-6 rounded-lg bg-emerald-100 text-[#00843D] items-center justify-center">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+            </span>
+            <span>Sub Availability (Next 5 Days)</span>
           </h3>
         </div>
         <div id="subAvailabilityWrapper" class="grid grid-rows-1 transition-all duration-300 ease-in-out">
           <div class="overflow-hidden">
-            <div id="subAvailabilityContainer" class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-200 p-6">
-               <div class="text-center text-gray-400 italic">Loading availability...</div>
+            <div id="subAvailabilityContainer" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 overflow-hidden border border-slate-200/80 p-6">
+               <div class="space-y-3 animate-pulse">
+                 <div class="h-4 bg-slate-200 rounded w-1/3 mx-auto"></div>
+                 <div class="h-3 bg-slate-100 rounded w-1/2 mx-auto"></div>
+               </div>
             </div>
           </div>
         </div>
@@ -202,14 +274,17 @@
           <div class="mb-3 flex items-center justify-between cursor-pointer select-none" id="headerMyAbsences" onclick="toggleSection('myAbsencesWrapper', 'iconMyAbsences')">
             <div class="flex items-center">
               <svg id="iconMyAbsences" class="fill-current text-[#002147] mr-2 transition-transform duration-300" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-              <h3 class="text-lg font-bold text-[#002147]">My Upcoming Absences</h3>
+              <h3 class="text-base font-bold text-[#002147]">My Upcoming Absences</h3>
             </div>
-            <span id="badgeMyAbsencesCount" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-gray-200 text-gray-700">0</span>
+            <span id="badgeMyAbsencesCount" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-700 tabular-nums">0</span>
           </div>
           <div id="myAbsencesWrapper" class="grid grid-rows-1 transition-all duration-300 ease-in-out">
             <div class="overflow-hidden">
-              <div id="myAbsences" class="bg-white rounded-xl shadow-sm p-6 text-center text-gray-400 border border-gray-200">
-                  Loading requests...
+              <div id="myAbsences" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 p-6 text-center text-slate-400 border border-slate-200/80">
+                  <div class="space-y-3 animate-pulse">
+                    <div class="h-4 bg-slate-200 rounded w-1/2 mx-auto"></div>
+                    <div class="h-3 bg-slate-100 rounded w-2/3 mx-auto"></div>
+                  </div>
               </div>
             </div>
           </div>
@@ -219,14 +294,17 @@
           <div class="mb-3 flex items-center justify-between cursor-pointer select-none" id="headerMySubDuties" onclick="toggleSection('mySubDutiesWrapper', 'iconMySubDuties')">
             <div class="flex items-center">
               <svg id="iconMySubDuties" class="fill-current text-[#002147] mr-2 transition-transform duration-300" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-              <h3 class="text-lg font-bold text-[#002147]">My Upcoming Sub-Duties</h3>
+              <h3 class="text-base font-bold text-[#002147]">My Upcoming Sub-Duties</h3>
             </div>
-            <span id="badgeMySubDutiesCount" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-gray-200 text-gray-700">0</span>
+            <span id="badgeMySubDutiesCount" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-700 tabular-nums">0</span>
           </div>
           <div id="mySubDutiesWrapper" class="grid grid-rows-1 transition-all duration-300 ease-in-out">
             <div class="overflow-hidden">
-              <div id="mySubDuties" class="bg-white rounded-xl shadow-sm p-6 text-center text-gray-400 border border-gray-200">
-                  Loading sub-duties...
+              <div id="mySubDuties" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 p-6 text-center text-slate-400 border border-slate-200/80">
+                  <div class="space-y-3 animate-pulse">
+                    <div class="h-4 bg-slate-200 rounded w-1/2 mx-auto"></div>
+                    <div class="h-3 bg-slate-100 rounded w-2/3 mx-auto"></div>
+                  </div>
               </div>
             </div>
           </div>
@@ -236,18 +314,18 @@
       <div id="myAvailabilitySection" class="hidden mb-6">
         <div class="mb-3 flex items-center cursor-pointer select-none" id="headerMyAvailability" onclick="toggleSection('myAvailabilityWrapper', 'iconMyAvailability')">
           <svg id="iconMyAvailability" class="fill-current text-[#002147] mr-2 transition-transform duration-300" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-          <h3 class="text-lg font-bold text-[#002147]">My Availability</h3>
+          <h3 class="text-base font-bold text-[#002147]">My Availability</h3>
         </div>
         <div id="myAvailabilityWrapper" class="grid grid-rows-1 transition-all duration-300 ease-in-out">
           <div class="overflow-hidden">
-            <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-                <div class="mb-4 text-gray-600">Click a day to toggle availability (Full Day -> AM -> PM -> Not Available).</div>
+            <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 p-6 border border-slate-200/80">
+                <div class="mb-4 text-sm text-slate-600">Click a day to toggle availability (Full Day &rarr; AM &rarr; PM &rarr; Not Available).</div>
                 <div class="flex items-center gap-4 mb-4">
-                  <button onclick="changeAvailabilityMonth(-1)" class="text-blue-600 hover:text-blue-800 font-bold">&lt; Prev</button>
+                  <button onclick="changeAvailabilityMonth(-1)" class="text-[#002147] hover:text-[#00843D] font-bold text-sm">&larr; Prev</button>
                   <h4 id="availabilityMonthLabel" class="text-lg font-bold text-[#002147] text-center flex-1">Loading...</h4>
-                  <button onclick="changeAvailabilityMonth(1)" class="text-blue-600 hover:text-blue-800 font-bold">Next &gt;</button>
+                  <button onclick="changeAvailabilityMonth(1)" class="text-[#002147] hover:text-[#00843D] font-bold text-sm">Next &rarr;</button>
                 </div>
-                <div class="grid grid-cols-7 gap-1 text-center font-bold text-sm text-gray-700 mb-2">
+                <div class="grid grid-cols-7 gap-1 text-center font-bold text-xs uppercase tracking-wider text-slate-500 mb-2">
                    <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
                 </div>
                 <div id="availabilityCalendarGrid" class="grid grid-cols-7 gap-1">
@@ -261,38 +339,38 @@
       <div class="mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" id="headerTodaysOpenJobsBar">
         <div class="flex items-center cursor-pointer select-none" id="headerTodaysOpenJobs" onclick="toggleSection('todaysAbsencesWrapper', 'iconTodaysOpenJobs')">
           <svg id="iconTodaysOpenJobs" class="fill-current text-[#002147] mr-2 transition-transform duration-300" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-          <h3 class="text-lg font-bold text-[#002147]">Today's Absences</h3>
-          <span id="badgeTodaysOpenJobsCount" class="ml-2 text-xs font-bold px-2.5 py-0.5 rounded-full bg-gray-200 text-gray-700">0</span>
+          <h3 class="text-base font-bold text-[#002147]">Today's Absences</h3>
+          <span id="badgeTodaysOpenJobsCount" class="ml-2 text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-700 tabular-nums">0</span>
         </div>
 
         <!-- Quick Filter & View Controls for Today's Absences -->
         <div id="todaysAbsencesToolbar" class="flex flex-wrap items-center gap-1.5">
-          <div class="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 shadow-sm">
-            <button type="button" id="todaysFilterBtn-all" onclick="setTodaysAbsencesFilter('all')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-[#002147] text-white transition-colors">All</button>
-            <button type="button" id="todaysFilterBtn-open" onclick="setTodaysAbsencesFilter('open')" class="px-2.5 py-1 rounded-md text-xs font-bold text-gray-600 hover:text-[#002147] transition-colors">Open Only</button>
-            <button type="button" id="todaysFilterBtn-free" onclick="setTodaysAbsencesFilter('free')" class="px-2.5 py-1 rounded-md text-xs font-bold text-gray-600 hover:text-[#002147] transition-colors">My Free Periods ✨</button>
+          <div class="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
+            <button type="button" id="todaysFilterBtn-all" onclick="setTodaysAbsencesFilter('all')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#002147] text-white transition-colors">All</button>
+            <button type="button" id="todaysFilterBtn-open" onclick="setTodaysAbsencesFilter('open')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#002147] transition-colors">Open Only</button>
+            <button type="button" id="todaysFilterBtn-free" onclick="setTodaysAbsencesFilter('free')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#002147] transition-colors">My Free Periods</button>
           </div>
-          <div class="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 shadow-sm">
-            <button type="button" id="todaysViewBtn-grid" onclick="setTodaysAbsencesViewMode('grid')" class="px-2.5 py-1 rounded-md text-xs font-bold text-gray-600 hover:text-[#002147] transition-colors">Grid</button>
-            <button type="button" id="todaysViewBtn-cards" onclick="setTodaysAbsencesViewMode('cards')" class="px-2.5 py-1 rounded-md text-xs font-bold text-gray-600 hover:text-[#002147] transition-colors">Cards</button>
+          <div class="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
+            <button type="button" id="todaysViewBtn-grid" onclick="setTodaysAbsencesViewMode('grid')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#002147] transition-colors">Grid</button>
+            <button type="button" id="todaysViewBtn-cards" onclick="setTodaysAbsencesViewMode('cards')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#002147] transition-colors">Cards</button>
           </div>
         </div>
       </div>
       <div id="todaysAbsencesWrapper" class="grid grid-rows-1 transition-all duration-300 ease-in-out mb-6">
         <div class="overflow-hidden">
-          <div id="todaysAbsencesGridContainer" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto p-4 mb-4">
-            <table id="todaysAbsencesGridTable" class="text-left border-collapse min-w-max border border-gray-300">
+          <div id="todaysAbsencesGridContainer" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 border border-slate-200/80 overflow-x-auto p-4 mb-4">
+            <table id="todaysAbsencesGridTable" class="w-full text-left border-collapse min-w-max border border-slate-200">
               <thead id="todaysAbsencesGridTableHeader">
-                 <tr class="bg-gray-50 border-b border-gray-300 text-sm text-gray-700 uppercase">
+                 <tr class="bg-slate-50/90 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     <!-- Columns dynamically injected -->
                  </tr>
               </thead>
-              <tbody id="todaysAbsencesGridTableBody" class="divide-y divide-gray-200">
-                 <tr><td class="p-8 text-center text-gray-400 italic">Loading open jobs grid...</td></tr>
+              <tbody id="todaysAbsencesGridTableBody" class="divide-y divide-slate-200">
+                 <tr><td class="p-6"><div class="space-y-3 animate-pulse"><div class="h-4 bg-slate-200 rounded w-1/3 mx-auto"></div><div class="h-3 bg-slate-100 rounded w-1/2 mx-auto"></div></div></td></tr>
               </tbody>
             </table>
           </div>
-          <div id="todaysAbsences" class="bg-white rounded-xl shadow-sm p-8 text-center text-gray-400 border border-gray-200 hidden">
+          <div id="todaysAbsences" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 p-8 text-center text-slate-400 border border-slate-200/80 hidden">
               Loading open jobs...
           </div>
         </div>
@@ -304,13 +382,13 @@
           <div class="mb-3 flex items-center justify-between cursor-pointer select-none" id="headerMyPastAbsences" onclick="toggleSection('myPastAbsencesWrapper', 'iconMyPastAbsences')">
             <div class="flex items-center">
               <svg id="iconMyPastAbsences" class="fill-current text-[#002147] mr-2 transition-transform duration-300 -rotate-90" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-              <h3 class="text-lg font-bold text-[#002147]">My Past Absences</h3>
+              <h3 class="text-base font-bold text-[#002147]">My Past Absences</h3>
             </div>
-            <span id="badgeMyPastAbsencesCount" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-gray-200 text-gray-600">0</span>
+            <span id="badgeMyPastAbsencesCount" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-600 tabular-nums">0</span>
           </div>
           <div id="myPastAbsencesWrapper" class="grid grid-rows-[0fr] transition-all duration-300 ease-in-out">
             <div class="overflow-hidden">
-              <div id="myPastAbsences" class="bg-white rounded-xl shadow-sm p-6 text-center text-gray-400 border border-gray-200">
+              <div id="myPastAbsences" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 p-6 text-center text-slate-400 border border-slate-200/80">
                   Loading past requests...
               </div>
             </div>
@@ -321,13 +399,13 @@
           <div class="mb-3 flex items-center justify-between cursor-pointer select-none" id="headerMyPastSubDuties" onclick="toggleSection('myPastSubDutiesWrapper', 'iconMyPastSubDuties')">
             <div class="flex items-center">
               <svg id="iconMyPastSubDuties" class="fill-current text-[#002147] mr-2 transition-transform duration-300 -rotate-90" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-              <h3 class="text-lg font-bold text-[#002147]">My Past Sub-Duties</h3>
+              <h3 class="text-base font-bold text-[#002147]">My Past Sub-Duties</h3>
             </div>
-            <span id="badgeMyPastSubDutiesCount" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-gray-200 text-gray-600">0</span>
+            <span id="badgeMyPastSubDutiesCount" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-600 tabular-nums">0</span>
           </div>
           <div id="myPastSubDutiesWrapper" class="grid grid-rows-[0fr] transition-all duration-300 ease-in-out">
             <div class="overflow-hidden">
-              <div id="myPastSubDutiesContent" class="bg-white rounded-xl shadow-sm p-6 text-center text-gray-400 border border-gray-200">
+              <div id="myPastSubDutiesContent" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-900/5 p-6 text-center text-slate-400 border border-slate-200/80">
                   Loading past sub-duties...
               </div>
             </div>
