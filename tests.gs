@@ -2574,6 +2574,167 @@ function runTests() {
     });
   });
 
+  describe("Finals / Custom Bell Schedule Pay Rate Parity", function() {
+    it("pays Blue/Gold rate ($20) on Finals/custom days while preserving Green ($10) and Special overrides in V2 conversion and Principal Digest", function() {
+      resetMocks();
+
+      var origGetSS = getSS_;
+      var origGetSettings = getSettings_;
+      var origSession = typeof Session !== 'undefined' ? Session : undefined;
+      var origCacheService = typeof CacheService !== 'undefined' ? CacheService : undefined;
+      var origUtilities = typeof Utilities !== 'undefined' ? Utilities : undefined;
+
+      try {
+        var rosterLookups = {
+          emailToName: { "absent@gocathedral.com": "Teacher, Absent" },
+          nameToEmail: {
+            "sub, finals": "fsub@gocathedral.com",
+            "sub, green": "gsub@gocathedral.com",
+            "sub, special": "ssub@gocathedral.com"
+          },
+          nameToDuty: {
+            "sub, finals": "3",
+            "sub, green": "3",
+            "sub, special": "3"
+          },
+          nameToRole: {
+            "sub, finals": "Teacher",
+            "sub, green": "Teacher",
+            "sub, special": "Teacher"
+          }
+        };
+        var cfg = {
+          "Green Day Pay Rate": "10",
+          "Blue/Gold Day Pay Rate": "20",
+          "Special Pay Rates": JSON.stringify([{ date: "2026-12-15", rate: "25" }])
+        };
+        var dColors = {
+          "2026-12-15": "FINALS 3-4",
+          "2026-12-16": "Green",
+          "2026-12-17": "FINALS 1-2"
+        };
+
+        var mkRow = function(id, dateStr, subName) {
+          var row = new Array(22).fill("");
+          row[0] = id;
+          row[2] = "absent@gocathedral.com";
+          row[3] = dateStr;
+          row[4] = "1";
+          row[5] = "Personal";
+          row[6] = "Full Day";
+          row[7] = "Standard";
+          row[9] = subName; // Period 1 Sub
+          row[19] = "Active";
+          return row;
+        };
+
+        var v2Finals = convertLegacyAbsenceRowToV2(mkRow("fin-1", "2026-12-17", "Sub, Finals"), rosterLookups, null, dColors, cfg);
+        assert(v2Finals.assignmentRows[0][11] === "FINALS 1-2", "Expected V2 payType 'FINALS 1-2', got: " + v2Finals.assignmentRows[0][11]);
+        assert(v2Finals.assignmentRows[0][12] === "20", "Expected V2 FINALS payAmount '20', got: " + v2Finals.assignmentRows[0][12]);
+
+        var v2Green = convertLegacyAbsenceRowToV2(mkRow("grn-1", "2026-12-16", "Sub, Green"), rosterLookups, null, dColors, cfg);
+        assert(v2Green.assignmentRows[0][11] === "Green", "Expected V2 payType 'Green', got: " + v2Green.assignmentRows[0][11]);
+        assert(v2Green.assignmentRows[0][12] === "10", "Expected V2 Green payAmount '10', got: " + v2Green.assignmentRows[0][12]);
+
+        var v2Special = convertLegacyAbsenceRowToV2(mkRow("spc-1", "2026-12-15", "Sub, Special"), rosterLookups, null, dColors, cfg);
+        assert(v2Special.assignmentRows[0][11] === "Special", "Expected V2 payType 'Special', got: " + v2Special.assignmentRows[0][11]);
+        assert(v2Special.assignmentRows[0][12] === "25", "Expected V2 Special payAmount '25', got: " + v2Special.assignmentRows[0][12]);
+
+        // Digest verification
+        global.Session = {
+          getActiveUser: function() { return { getEmail: function() { return "admin@gocathedral.com"; } }; },
+          getScriptTimeZone: function() { return "America/Indiana/Indianapolis"; }
+        };
+        global.CacheService = {
+          getScriptCache: function() {
+            return { get: function() { return null; }, put: function() {}, remove: function() {} };
+          }
+        };
+        global.Utilities = {
+          formatDate: function(d, tz, fmt) {
+            var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            if (fmt === "MMM d") return months[d.getMonth()] + " " + d.getDate();
+            var yyyy = d.getFullYear();
+            var mm = ("0" + (d.getMonth() + 1)).slice(-2);
+            var dd = ("0" + d.getDate()).slice(-2);
+            return yyyy + "-" + mm + "-" + dd;
+          }
+        };
+        getSettings_ = function() { return cfg; };
+
+        var absHeaders = [
+          "ID", "Timestamp", "Email", "Date", "Periods", "Reason", "Duration",
+          "Urgency", "Instructions", "Period 1 Sub", "Period 2 Sub", "Period 3 Sub",
+          "Period 4 Sub", "Period 5 Sub", "Period 6 Sub", "Period 7 Sub", "Period 8 Sub",
+          "Period 0 Sub", "Advisory Sub", "Status", "Sub Plan URL", "Sub Feedback"
+        ];
+        var digestSheets = {
+          "Dates": {
+            getDataRange: function() {
+              return {
+                getValues: function() {
+                  return [
+                    ["Date", "Color"],
+                    ["2026-12-15", "FINALS 3-4"],
+                    ["2026-12-16", "Green"],
+                    ["2026-12-17", "FINALS 1-2"]
+                  ];
+                }
+              };
+            }
+          },
+          "Staff Roster": {
+            getDataRange: function() {
+              return {
+                getValues: function() {
+                  return [
+                    ["Name", "Email", "Role", "Duty"],
+                    ["Teacher, Absent", "absent@gocathedral.com", "Teacher", ""],
+                    ["Sub, Finals", "fsub@gocathedral.com", "Teacher", "3"],
+                    ["Sub, Green", "gsub@gocathedral.com", "Teacher", "3"],
+                    ["Sub, Special", "ssub@gocathedral.com", "Teacher", "3"]
+                  ];
+                }
+              };
+            }
+          },
+          "Absence Requests": {
+            getDataRange: function() {
+              return {
+                getValues: function() {
+                  return [
+                    absHeaders,
+                    mkRow("fin-1", "2026-12-17", "Sub, Finals"),
+                    mkRow("grn-1", "2026-12-16", "Sub, Green"),
+                    mkRow("spc-1", "2026-12-15", "Sub, Special")
+                  ];
+                }
+              };
+            }
+          }
+        };
+        getSS_ = function() {
+          return { getSheetByName: function(n) { return digestSheets[n] || null; } };
+        };
+        _globalRosterCache = null;
+        _globalDatesCache = null;
+
+        var digestHtml = generatePrincipalsDigestHTML_("2026-12-18");
+        assert(digestHtml.indexOf("Sub, Finals") !== -1 && digestHtml.indexOf("$20.00") !== -1, "Expected Finals sub to show $20.00 in Principal's Digest: " + digestHtml);
+        assert(digestHtml.indexOf("Sub, Green") !== -1 && digestHtml.indexOf("$10.00") !== -1, "Expected Green sub to show $10.00 in Principal's Digest: " + digestHtml);
+        assert(digestHtml.indexOf("Sub, Special") !== -1 && digestHtml.indexOf("$25.00") !== -1, "Expected Special sub to show $25.00 in Principal's Digest: " + digestHtml);
+      } finally {
+        _globalRosterCache = null;
+        _globalDatesCache = null;
+        getSS_ = origGetSS;
+        getSettings_ = origGetSettings;
+        if (origSession !== undefined) global.Session = origSession;
+        if (origCacheService !== undefined) global.CacheService = origCacheService;
+        if (origUtilities !== undefined) global.Utilities = origUtilities;
+      }
+    });
+  });
+
   // Teardown
   if (originalGetSettings) getSettings_ = originalGetSettings;
   if (typeof GmailApp !== 'undefined') {
