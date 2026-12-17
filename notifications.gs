@@ -105,6 +105,73 @@ function enqueueEmail_(to, subject, body, options) {
 }
 
 /**
+ * Checks the Email Queue for failed rows or stale Pending rows (> 15 minutes old)
+ * and sends a throttled admin alert email (at most once per 2 hours).
+ */
+function checkAndAlertEmailQueueHealth_(data, updatedStatuses, settings, cache) {
+  if (!data || data.length <= 1) {
+    return { alerted: false, failedCount: 0, stalePendingCount: 0 };
+  }
+  var nowMs = Date.now();
+  var staleThresholdMs = 15 * 60 * 1000;
+  var failedCount = 0;
+  var stalePendingCount = 0;
+
+  for (var i = 1; i < data.length; i++) {
+    if (!data[i]) continue;
+    var status = updatedStatuses && updatedStatuses[i] && updatedStatuses[i][0] !== undefined
+      ? String(updatedStatuses[i][0] || "")
+      : String(data[i][5] || "");
+    if (status.indexOf("Failed") === 0) {
+      failedCount++;
+    } else if (status === "Pending") {
+      var tsRaw = data[i][0];
+      var tsDate = tsRaw instanceof Date ? tsRaw : new Date(tsRaw);
+      if (!isNaN(tsDate.getTime()) && (nowMs - tsDate.getTime()) > staleThresholdMs) {
+        stalePendingCount++;
+      }
+    }
+  }
+
+  if (failedCount === 0 && stalePendingCount === 0) {
+    return { alerted: false, failedCount: 0, stalePendingCount: 0 };
+  }
+
+  var alertKey = "email_queue_health_alert_sent";
+  if (cache && typeof cache.get === "function") {
+    try {
+      if (cache.get(alertKey)) {
+        return { alerted: false, throttled: true, failedCount: failedCount, stalePendingCount: stalePendingCount };
+      }
+    } catch (e) {}
+  }
+
+  var cfg = settings || (typeof getSettings_ === "function" ? getSettings_() : {});
+  var adminEmail = String(cfg["Redirect Email"] || "").trim();
+  if (!adminEmail) {
+    return { alerted: false, failedCount: failedCount, stalePendingCount: stalePendingCount };
+  }
+
+  var parts = [];
+  if (failedCount > 0) parts.push(failedCount + " failed email(s)");
+  if (stalePendingCount > 0) parts.push(stalePendingCount + " stale pending email(s) (>15 min)");
+  var subject = "Sub App Alert: Email Queue Needs Attention (" + parts.join(", ") + ")";
+  var body =
+    "The background Email Queue reported potential delivery issues:\n\n" +
+    "- Failed emails: " + failedCount + "\n" +
+    "- Stale pending emails (>15 min old): " + stalePendingCount + "\n\n" +
+    "Open Settings > Data Management > Email Queue Monitor in the app to inspect, retry, or clear failed rows.";
+
+  sendEmailHelper_(adminEmail, subject, body, {}, cfg);
+  if (cache && typeof cache.put === "function") {
+    try {
+      cache.put(alertKey, "1", 7200); // 2-hour throttle
+    } catch (e) {}
+  }
+  return { alerted: true, failedCount: failedCount, stalePendingCount: stalePendingCount };
+}
+
+/**
  * Processes the email queue. Runs periodically via a time-driven trigger.
  */
 function processEmailQueue() {
@@ -154,7 +221,14 @@ function processEmailQueue() {
       }
     }
 
-    if (!hasPendingEmails) return;
+    if (!hasPendingEmails) {
+      try {
+        checkAndAlertEmailQueueHealth_(data, null, getSettings_(ss), cache);
+      } catch (healthErr) {
+        console.warn("Email queue health check warning: " + healthErr.message);
+      }
+      return;
+    }
 
     var statuses = [];
     var settings = getSettings_(ss);
@@ -318,6 +392,12 @@ function processEmailQueue() {
       }
     } finally {
       if (hasLock) lock.releaseLock();
+    }
+
+    try {
+      checkAndAlertEmailQueueHealth_(data, statuses, settings, cache);
+    } catch (healthErr2) {
+      console.warn("Email queue health check warning: " + healthErr2.message);
     }
 
   } catch (e) {

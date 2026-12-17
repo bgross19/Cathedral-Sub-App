@@ -13,8 +13,9 @@
         if (tabId === 'hrSettingsTab' && typeof loadPayPeriodsSettings === 'function') {
            loadPayPeriodsSettings();
         }
-        if (tabId === 'dataManagementTab' && typeof loadEmailQueueStatus === 'function') {
-           loadEmailQueueStatus();
+        if (tabId === 'dataManagementTab') {
+           if (typeof loadSystemHealthStatus === 'function') loadSystemHealthStatus();
+           if (typeof loadEmailQueueStatus === 'function') loadEmailQueueStatus();
         }
         // Hide all tabs
         const tabs = document.querySelectorAll('.settings-tab-content');
@@ -1943,6 +1944,149 @@
             showToast("Connection Error: " + err.message, "error");
           })
           .retryFailedEmails(window.activeUserEmail);
+      }
+
+      function loadSystemHealthStatus() {
+        const trigBox = document.getElementById('sysHealthTriggersContainer');
+        if (trigBox) {
+          trigBox.innerHTML = '<div class="col-span-full text-xs text-gray-400 italic">Checking triggers and sheet counts...</div>';
+        }
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.success) {
+              renderSystemHealthStatus(res);
+            } else if (trigBox) {
+              trigBox.innerHTML = `<div class="col-span-full text-xs text-red-600 font-bold">Failed to load system health: ${escapeHtml(res ? res.error : "Unknown error")}</div>`;
+            }
+          })
+          .withFailureHandler(err => {
+            if (trigBox) {
+              trigBox.innerHTML = `<div class="col-span-full text-xs text-red-600 font-bold">Failed to load system health: ${escapeHtml(err.message)}</div>`;
+            }
+          })
+          .getSystemHealthStatus(window.activeUserEmail);
+      }
+
+      function renderSystemHealthStatus(res) {
+        const quotaEl = document.getElementById('sysHealthEmailQuota');
+        const psSyncEl = document.getElementById('sysHealthLastPsSync');
+        const trigBox = document.getElementById('sysHealthTriggersContainer');
+        const countsBox = document.getElementById('sysHealthSheetCounts');
+
+        if (quotaEl) {
+          quotaEl.innerText = (res && res.remainingEmailQuota !== null && res.remainingEmailQuota !== undefined)
+            ? String(res.remainingEmailQuota)
+            : 'N/A';
+        }
+        if (psSyncEl) {
+          if (res && res.lastPsSyncAt) {
+            const dt = new Date(res.lastPsSyncAt);
+            const dateStr = isNaN(dt.getTime()) ? res.lastPsSyncAt : dt.toLocaleString();
+            psSyncEl.innerText = res.lastPsSyncStatus ? `${dateStr} (${res.lastPsSyncStatus})` : dateStr;
+          } else {
+            psSyncEl.innerText = 'Not recorded yet';
+          }
+        }
+        if (trigBox) {
+          const triggers = (res && Array.isArray(res.triggers)) ? res.triggers : [];
+          if (triggers.length === 0) {
+            trigBox.innerHTML = '<div class="col-span-full text-xs text-gray-400 italic">No trigger status available.</div>';
+          } else {
+            trigBox.innerHTML = triggers.map(t => {
+              const badgeCls = t.active
+                ? 'bg-green-50 border-green-200 text-green-800'
+                : 'bg-red-50 border-red-200 text-red-800';
+              const icon = t.active ? '✅' : '⚠️';
+              const stateText = t.active ? (t.count > 1 ? `Active (${t.count})` : 'Active') : 'Missing';
+              return `
+                <div class="flex items-center justify-between px-3 py-2 rounded-lg border bg-white ${badgeCls}">
+                  <div>
+                    <div class="font-bold text-xs">${icon} ${escapeHtml(t.label)}</div>
+                    <div class="text-[11px] opacity-75 font-mono">${escapeHtml(t.handler)}</div>
+                  </div>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded bg-white/80 border">${escapeHtml(stateText)}</span>
+                </div>
+              `;
+            }).join('');
+          }
+        }
+        if (countsBox && res && res.sheetCounts) {
+          const labels = {
+            "Absences": "Absences",
+            "Coverage_Assignments": "Coverage Rows",
+            "Audit Log": "Audit Logs",
+            "Email Queue": "Email Queue",
+            "SubstituteAvailability": "Sub Availability"
+          };
+          countsBox.innerHTML = Object.keys(labels).map(k => {
+            const cnt = res.sheetCounts[k] !== undefined ? res.sheetCounts[k] : 0;
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white border border-gray-200 text-xs font-medium text-gray-700">${escapeHtml(labels[k])}: <strong class="text-[#002147]">${escapeHtml(cnt)}</strong></span>`;
+          }).join('');
+        }
+      }
+
+      function repairSystemTriggersClient() {
+        showConfirm("Re-create all 4 automated time-driven triggers (Email Queue, 6 AM Cache Warmup, Principal's Digest, and Sub Feedback)?", () => {
+          const btn = document.getElementById('btnRepairSystemTriggers');
+          const origHtml = btn ? btn.innerHTML : '';
+          if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span>⏳</span> Syncing Triggers...';
+          }
+          google.script.run
+            .withSuccessHandler(res => {
+              if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+              }
+              if (res && res.success) {
+                renderSystemHealthStatus(res);
+                showToast("All 4 automated system triggers re-synchronized.", "success");
+              } else {
+                showToast("Failed to re-sync triggers: " + (res ? res.error : "Unknown error"), "error");
+              }
+            })
+            .withFailureHandler(err => {
+              if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+              }
+              showToast("Connection Error: " + err.message, "error");
+            })
+            .repairSystemTriggers(window.activeUserEmail);
+        });
+      }
+
+      function pruneAuditLogClient() {
+        showConfirm("Archive Audit Log entries older than 90 days into the hidden 'Archived Audit Log' tab?", () => {
+          const btn = document.getElementById('btnPruneAuditLogs');
+          const origHtml = btn ? btn.innerHTML : '';
+          if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span>⏳</span> Pruning...';
+          }
+          google.script.run
+            .withSuccessHandler(res => {
+              if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+              }
+              if (res && res.success) {
+                showToast(`Archived ${res.prunedCount} old audit log row(s); ${res.remainingCount} active row(s) remain.`, "success");
+                loadSystemHealthStatus();
+              } else {
+                showToast("Failed to prune audit logs: " + (res ? res.error : "Unknown error"), "error");
+              }
+            })
+            .withFailureHandler(err => {
+              if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+              }
+              showToast("Connection Error: " + err.message, "error");
+            })
+            .pruneAuditLog(90, window.activeUserEmail);
+        });
       }
 
       function clearFailedEmailsClient() {

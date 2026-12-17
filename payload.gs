@@ -614,7 +614,8 @@ function getInitialPayload(clientEmail, requestedComponents) {
     if (want("staffList") && (permissions["Admin Dashboard"] || permissions["HR Dashboard"] || permissions["Today at a Glance"] || permissions["Add Request on Behalf"])) {
       // Staff List
       var staffList = [];
-      var allSubAvail = getAllSubstituteAvailability_();
+      var needsAllSubAvail = Boolean(permissions["Admin Dashboard"] || permissions["Today at a Glance"] || permissions["Add Request on Behalf"]);
+      var allSubAvail = needsAllSubAvail ? getAllSubstituteAvailability_() : {};
 
       // Pre-calculate all staff schedules (using Staff Roster pre-computed schedules when available, or Master Schedule fallback)
       var allSchedules = rosterHasPrecomputedSchedules ? rosterSchedulesByEmail : {};
@@ -659,8 +660,8 @@ function getInitialPayload(clientEmail, requestedComponents) {
 
 
       for (var rsIdx = 1; rsIdx < rosterData.length; rsIdx++) {
-        var staffName = String(rosterData[rsIdx][0]).trim();
         if (!rosterData[rsIdx]) continue;
+        var staffName = String(rosterData[rsIdx][0]).trim();
         var staffEmail = String(rosterData[rsIdx][1]).toLowerCase().trim();
         var staffRole = String(rosterData[rsIdx][2]).toLowerCase().trim();
         var duty = String(rosterData[rsIdx][3] || "").trim();
@@ -683,7 +684,7 @@ function getInitialPayload(clientEmail, requestedComponents) {
              department: department,
              homebase: homebase,
              building: building,
-             availability: allSubAvail[staffEmail] || {},
+             availability: (staffRole === "substitute" && allSubAvail[staffEmail]) ? allSubAvail[staffEmail] : {},
              teacherSchedule: allSchedules[staffEmail] || [],
              teacherScheduleByTerm: allSchedulesByTerm[staffEmail] || {}
           });

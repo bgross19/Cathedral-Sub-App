@@ -435,6 +435,44 @@
       <div id="dataManagementTab" class="settings-tab-content bg-white rounded-xl shadow-sm border border-gray-200 p-6 hidden">
         <h3 class="text-xl font-bold text-[#002147] mb-4 border-b pb-2">Data &amp; Operations Management</h3>
 
+        <!-- System Health & Triggers Monitor -->
+        <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+              <div>
+                <h4 class="text-md font-bold text-[#002147] flex items-center gap-2">
+                  <span>🩺</span> System Health &amp; Triggers
+                </h4>
+                <p class="text-xs text-gray-600 mt-0.5">Verify automated triggers, daily Gmail quota, last PowerSchool cache warmup, and active sheet row counts.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  Daily Email Quota: <span id="sysHealthEmailQuota">--</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                  Last PS Sync: <span id="sysHealthLastPsSync">--</span>
+                </span>
+              </div>
+           </div>
+
+           <div class="flex flex-wrap gap-2 mb-4">
+              <button type="button" onclick="loadSystemHealthStatus()" id="btnRefreshSystemHealth" class="bg-white hover:bg-gray-100 text-[#002147] font-bold py-1.5 px-3 rounded-lg border border-gray-300 transition-colors text-xs flex items-center gap-1.5 shadow-sm">
+                <span>↻</span> Refresh Health
+              </button>
+              <button type="button" onclick="repairSystemTriggersClient()" id="btnRepairSystemTriggers" class="bg-[#002147] hover:bg-blue-900 text-white font-bold py-1.5 px-3 rounded-lg transition-colors text-xs flex items-center gap-1.5 shadow-sm">
+                <span>🔧</span> Re-sync All Triggers
+              </button>
+              <button type="button" onclick="pruneAuditLogClient()" id="btnPruneAuditLogs" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold py-1.5 px-3 rounded-lg border border-amber-300 transition-colors text-xs flex items-center gap-1.5 shadow-sm">
+                <span>🧹</span> Prune Audit Logs (&gt; 90 Days)
+              </button>
+           </div>
+
+           <div id="sysHealthTriggersContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3 text-xs text-gray-500 italic">
+              Loading trigger status...
+           </div>
+           <div id="sysHealthSheetCounts" class="flex flex-wrap gap-2 text-xs text-gray-600">
+           </div>
+        </div>
+
         <!-- Email Queue Monitor & Manager -->
         <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -496,7 +534,10 @@
 
         <div class="p-4 bg-red-50 rounded-lg border border-red-200">
            <h4 class="text-md font-bold text-red-700 mb-2">Archive Old Requests</h4>
-           <p class="text-sm text-red-600 mb-3">Moving older records to the "Archived Data" sheet will permanently remove them from the active Absence Requests view and speed up the application. This action cannot be easily undone.</p>
+           <p class="text-sm text-red-600 mb-2">Moving older records to the "Archived Data" sheet will permanently remove them from the active Absence Requests view and speed up the application. This action cannot be easily undone.</p>
+           <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-3 py-1.5 mb-3">
+             <strong>HR YTD Note:</strong> Archiving current-year absences removes them from active HR YTD totals—best run at the end of the school year (summer).
+           </p>
 
            <div class="flex flex-col sm:flex-row gap-4 items-end">
                <div>
