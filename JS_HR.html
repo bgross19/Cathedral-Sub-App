@@ -21,6 +21,9 @@
             loadHRDashboardData();
           }
         } else {
+          if (typeof currentUserRole !== 'undefined' && currentUserRole === 'hr') {
+            return;
+          }
           hrView.classList.add('hidden');
           mainContent.classList.remove('hidden');
           if (typeof updateActiveNavState === 'function') updateActiveNavState('home');

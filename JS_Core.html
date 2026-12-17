@@ -1497,9 +1497,11 @@ const data = payload.userData;
 
             if (lowerRole === 'hr') {
               toggleHRDashboard();
-              // Hide the return to homepage button inside the HR dashboard
+              // Hide the return to homepage button inside the HR dashboard and Home nav pill for HR-only accounts
               const returnBtn = document.querySelector('#hrDashboardView button[onclick="toggleHRDashboard()"]');
               if (returnBtn) returnBtn.classList.add('hidden');
+              const navHomeBtn = document.getElementById('navHomeBtn');
+              if (navHomeBtn) navHomeBtn.classList.add('hidden');
             }
 
             if (lowerRole === 'sub coordinator') {
@@ -1762,6 +1764,16 @@ const data = payload.userData;
         }
 
         strip.classList.remove('hidden');
+      }
+
+      function refreshHomeKpiStripFromState() {
+        if (!currentUserRole) return;
+        updateHomeKpiStrip({
+          todaysAbsences: typeof todaysAbsencesData !== 'undefined' ? todaysAbsencesData : [],
+          quickCover: typeof currentUnfilledData !== 'undefined' ? currentUnfilledData : [],
+          mySubDuties: typeof mySubDutiesData !== 'undefined' ? mySubDutiesData : [],
+          myAbsences: typeof myAbsencesData !== 'undefined' ? myAbsencesData : []
+        }, currentUserPermissions || {}, currentUserRole);
       }
 
       function closeAllModals() {

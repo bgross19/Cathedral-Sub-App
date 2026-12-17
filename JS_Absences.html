@@ -390,9 +390,9 @@
       function updateTodaysAbsencesToolbarUI() {
           const filterModes = ['all', 'open', 'free'];
           const btnIds = {
-              all: 'btnTodaysFilterAll',
-              open: 'btnTodaysFilterOpen',
-              free: 'btnTodaysFilterFree'
+              all: 'todaysFilterBtn-all',
+              open: 'todaysFilterBtn-open',
+              free: 'todaysFilterBtn-free'
           };
           filterModes.forEach(m => {
               const btn = document.getElementById(btnIds[m]);
@@ -403,21 +403,23 @@
                   btn.classList.remove('hidden');
               }
               if (todaysAbsencesFilterMode === m) {
-                  btn.className = "px-2.5 py-1 text-xs font-bold rounded-md bg-white text-[#002147] shadow-sm transition-all";
+                  btn.classList.remove('text-slate-600', 'hover:text-[#002147]');
+                  btn.classList.add('bg-[#002147]', 'text-white', 'shadow-sm');
               } else {
-                  btn.className = "px-2.5 py-1 text-xs font-bold rounded-md text-gray-600 hover:text-[#002147] transition-all";
+                  btn.classList.remove('bg-[#002147]', 'text-white', 'shadow-sm');
+                  btn.classList.add('text-slate-600', 'hover:text-[#002147]');
               }
           });
 
-          const btnGrid = document.getElementById('btnTodaysViewGrid');
-          const btnCards = document.getElementById('btnTodaysViewCards');
+          const btnGrid = document.getElementById('todaysViewBtn-grid');
+          const btnCards = document.getElementById('todaysViewBtn-cards');
           if (btnGrid && btnCards) {
               if (todaysAbsencesViewMode === 'grid') {
-                  btnGrid.className = "px-2.5 py-1 text-xs font-bold rounded-md bg-white text-[#002147] shadow-sm transition-all";
-                  btnCards.className = "px-2.5 py-1 text-xs font-bold rounded-md text-gray-600 hover:text-[#002147] transition-all";
+                  btnGrid.className = "px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#002147] text-white shadow-sm transition-colors";
+                  btnCards.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#002147] transition-colors";
               } else {
-                  btnCards.className = "px-2.5 py-1 text-xs font-bold rounded-md bg-white text-[#002147] shadow-sm transition-all";
-                  btnGrid.className = "px-2.5 py-1 text-xs font-bold rounded-md text-gray-600 hover:text-[#002147] transition-all";
+                  btnCards.className = "px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#002147] text-white shadow-sm transition-colors";
+                  btnGrid.className = "px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#002147] transition-colors";
               }
           }
       }
@@ -557,6 +559,7 @@
             const toolbar = document.getElementById('todaysAbsencesToolbar');
 
             todaysAbsencesData = Array.isArray(requests) ? requests : [];
+            if (typeof refreshHomeKpiStripFromState === 'function') refreshHomeKpiStripFromState();
 
             // Count open periods across all of today's absences
             const openCount = todaysAbsencesData.filter(r => !r.assignedSub || r.assignedSub.trim() === '').length;
@@ -883,15 +886,16 @@
 
       function renderQuickCover(unfilled) {
             const container = document.getElementById('quickCoverContainer');
+            currentUnfilledData = Array.isArray(unfilled) ? unfilled : [];
+            if (typeof refreshHomeKpiStripFromState === 'function') refreshHomeKpiStripFromState();
             
-            if (!unfilled || !Array.isArray(unfilled) || unfilled.length === 0) {
+            if (currentUnfilledData.length === 0) {
               container.innerHTML = '<div class="p-8 text-center text-gray-500 font-medium flex flex-col items-center gap-2"><span class="text-3xl">🎉</span> All classes are covered for the next 2 days!</div>';
               return;
             }
 
             let html = '<div class="divide-y divide-gray-200">';
 
-            currentUnfilledData = unfilled;
             unfilled.forEach((req, index) => {
               let assignId = `assign-${req.id}-${req.period}`;
 
