@@ -1757,10 +1757,10 @@ function generatePrincipalsDigestHTML_(dateObj) {
 
                    if (specialPayRate !== null) {
                        currentWeekCoverage[assignedSub].pay += specialPayRate;
-                   } else if (dayColor.toLowerCase() === "blue" || dayColor.toLowerCase() === "gold") {
-                       currentWeekCoverage[assignedSub].pay += hrRates.blueGold;
-                   } else {
+                   } else if (String(dayColor).toLowerCase() === "green") {
                        currentWeekCoverage[assignedSub].pay += hrRates.green;
+                   } else {
+                       currentWeekCoverage[assignedSub].pay += hrRates.blueGold;
                    }
                }
             }

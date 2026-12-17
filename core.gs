@@ -544,9 +544,9 @@ function convertLegacyAbsenceRowToV2(row, rosterLookups, scheduleLookup, dateCol
       } else {
         var dayColor = dColors[isoDate] || "Green";
         payType = dayColor;
-        payAmount = (String(dayColor).toLowerCase() === "blue" || String(dayColor).toLowerCase() === "gold")
-          ? String(blueGoldRate)
-          : String(greenRate);
+        payAmount = String(dayColor).toLowerCase() === "green"
+          ? String(greenRate)
+          : String(blueGoldRate);
       }
     }
 
